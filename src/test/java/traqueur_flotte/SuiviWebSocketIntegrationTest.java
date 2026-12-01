@@ -164,7 +164,12 @@ class SuiviWebSocketIntegrationTest {
         assertEquals(vehicule.getImmatriculation(), ouverture.immatriculation());
         assertEquals(2.1, ouverture.longitude(), 0.000001);
         assertNotNull(ouverture.horodatage());
-        assertEquals(ouverture, lireMessage(alertesConducteur, AlerteNotificationDTO.class));
+        var ouvertureConducteur = lireMessage(alertesConducteur, AlerteNotificationDTO.class);
+        verifierMemeEvenement(ouverture, ouvertureConducteur);
+        assertEquals("Sortie de zone · " + vehicule.getImmatriculation(), ouverture.titre());
+        assertTrue(ouverture.message().contains("aux coordonnées 48,1200° N, 2,1000° E."));
+        assertTrue(ouvertureConducteur.message().contains("Revenez dans la zone autorisée."));
+        assertTrue(!ouvertureConducteur.message().contains("coordonnées"));
 
         envoyerPosition(emission, 48.13, 2.1);
         verifierPosition(positions, 48.13, 2.1);
@@ -172,6 +177,8 @@ class SuiviWebSocketIntegrationTest {
         assertEquals(AlerteNotificationDTO.Type.RAPPEL, rappel.type());
         assertEquals(ouverture.alerteId(), rappel.alerteId());
         assertEquals(48.13, rappel.latitude(), 0.000001);
+        assertEquals("Vous êtes toujours hors de la zone autorisée. Revenez dans la zone autorisée.",
+                rappel.message());
 
         envoyerPosition(emission, 48.1, 2.1);
         verifierPosition(positions, 48.1, 2.1);
@@ -182,7 +189,11 @@ class SuiviWebSocketIntegrationTest {
         assertEquals(flotte.getId(), cloture.flotteId());
         assertEquals(vehicule.getId(), cloture.vehiculeId());
         assertEquals(48.1, cloture.latitude(), 0.000001);
-        assertEquals(cloture, lireMessage(alertesConducteur, AlerteNotificationDTO.class));
+        var clotureConducteur = lireMessage(alertesConducteur, AlerteNotificationDTO.class);
+        verifierMemeEvenement(cloture, clotureConducteur);
+        assertTrue(cloture.message().contains("aux coordonnées 48,1000° N, 2,1000° E."));
+        assertEquals("Vous êtes de retour dans la zone autorisée. L’alerte est clôturée.",
+                clotureConducteur.message());
 
         assertNull(alertes.poll(500, TimeUnit.MILLISECONDS),
                 "Le trajet doit produire uniquement une ouverture et une clôture.");
@@ -202,6 +213,11 @@ class SuiviWebSocketIntegrationTest {
         User autreConducteur = creerCompte(Role.CONDUCTEUR);
         verifierAbonnementRefuse(autreConducteur,
                 "/topic/conducteur/" + conducteur.getId() + "/alertes");
+    }
+
+    // Le même événement métier est envoyé avec des textes adaptés à chaque destinataire.
+    private void verifierMemeEvenement(AlerteNotificationDTO gestionnaire, AlerteNotificationDTO conducteur) {
+        assertEquals(gestionnaire.avecTexte(null, null), conducteur.avecTexte(null, null));
     }
 
     private void verifierAbonnementRefuse(User compte, String destination) throws Exception {
