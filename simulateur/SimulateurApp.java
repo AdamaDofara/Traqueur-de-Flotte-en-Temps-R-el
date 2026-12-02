@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Simulateur de boîtiers GPS. Usage : java SimulateurApp.java [urlBackend]
  * Récupère les véhicules actifs via l'API REST, les fait avancer toutes les 3 s
- * et poste leurs positions en HTTP sur /app/positions.
+ * et poste leurs positions en HTTP sur /api/app/positions.
  */
 public class SimulateurApp {
 
@@ -201,7 +201,7 @@ public class SimulateurApp {
                     v.id, v.lat, v.lon, timestamp));
         }
         json.append(']');
-
+        System.out.println("POST /api/app/positions -> " + json.toString());
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/app/positions"))
                 .timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json")
@@ -209,7 +209,7 @@ public class SimulateurApp {
                 .build();
         HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() / 100 != 2) {
-            System.err.println("POST /app/positions -> HTTP " + resp.statusCode() + " " + resp.body());
+            System.err.println("POST /api/app/positions -> HTTP " + resp.statusCode() + " " + resp.body());
         }
     }
 
