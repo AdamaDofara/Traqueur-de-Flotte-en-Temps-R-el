@@ -1,85 +1,101 @@
 # Simulateur GPS
 
-Le simulateur joue le rôle d'un conducteur et envoie quatre positions par WebSocket. La démo permet de voir le véhicule sortir de sa zone autorisée, rester à l'extérieur, puis revenir au centre. Java 17 ou plus récent suffit pour lancer le simulateur.
+`SimulateurApp.java` est un programme Java autonome, séparé du backend. Il joue le rôle des boîtiers GPS des véhicules : il récupère les véhicules actifs via l'API REST, simule leurs déplacements et envoie leurs positions au backend en HTTP.
 
-## Démarrer le serveur
+Il ne fait aucun contrôle de géofencing et n'envoie aucune alerte. Cette partie est gérée côté backend à partir des positions reçues sur `/app/positions`.
 
-Depuis PowerShell, à la racine du dépôt, lancez MySQL et phpMyAdmin.
+## Prérequis
 
-```powershell
-docker compose up -d mysql phpmyadmin
-```
+- Java 17 ou plus récent (le fichier se lance directement, sans compilation ni dépendance).
+- Le backend démarré et accessible (par défaut `http://127.0.0.1:8080`).
+- Au moins une flotte avec une zone définie (`centreLatitude`, `centreLongitude`, `rayonMetres`) et des véhicules actifs.
 
-Si votre environnement de développement fournit déjà `JWT_SECRET`, utilisez cette configuration. Sinon, générez une clé temporaire dans le même terminal.
+## Lancement
 
-```powershell
-$jwtBytes = New-Object byte[] 32
-$jwtGenerator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$jwtGenerator.GetBytes($jwtBytes)
-$jwtGenerator.Dispose()
-$env:JWT_SECRET = [Convert]::ToBase64String($jwtBytes)
-```
-
-Démarrez Spring et attendez le message `Started TraqueurFlotteApplication`.
+À la racine du dépôt :
 
 ```powershell
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=websocket-demo" "-Dspring-boot.run.arguments=--server.address=127.0.0.1"
+java .\simulateur\SimulateurApp.java
 ```
 
-## Préparer la démo
-
-1. Ouvrez [Swagger](http://127.0.0.1:8080/swagger-ui/index.html). Vérifiez que votre véhicule de test appartient à la flotte choisie et qu'il est affecté au conducteur. La route `GET /api/vehicules/flotte/{flotteId}` affiche les identifiants des véhicules et leurs `conducteurId`.
-2. Pour la démo d'origine, utilisez la flotte `3`, le véhicule `4` et le conducteur `10`. La zone de cette flotte est centrée sur `48.1, 2.1`, avec un rayon de `1000` mètres. Ces données doivent exister dans votre base locale. Si vos identifiants diffèrent, utilisez vos propres valeurs.
-3. Obtenez un `accessToken` pour le compte conducteur via `POST /api/users/connexion`. Pour observer les messages en direct, ouvrez aussi une session STOMP au nom du gestionnaire de la flotte et abonnez-la aux canaux `/topic/flottes/{flotteId}/positions` et `/topic/flottes/{flotteId}/alertes`.
-
-### Observer les messages en direct
-
-Dans Swagger, obtenez aussi le jeton du gestionnaire via `POST /api/users/connexion`. Sur la page Swagger, ouvrez **Inspecter → Console** dans Chrome ou Edge. Collez le script ci-dessous en adaptant `flotteId`, puis saisissez le jeton du gestionnaire dans la fenêtre qui s'ouvre.
-
-```javascript
-(() => {
-    const flotteId = 3;
-    const token = (prompt("Collez le jeton du gestionnaire") ?? "").trim();
-    if (!token) return;
-    const ws = new WebSocket(`ws://${location.host}/ws`, "v12.stomp");
-    const envoyer = trame => ws.send(trame + "\0");
-    ws.onopen = () => envoyer(
-        `CONNECT\naccept-version:1.2\nhost:${location.hostname}\nAuthorization:Bearer ${token}\n\n`
-    );
-    ws.onmessage = async ({ data }) => {
-        const trame = typeof data === "string" ? data : await data.text();
-        if (trame.startsWith("CONNECTED")) {
-            for (const canal of ["positions", "alertes"]) {
-                envoyer(`SUBSCRIBE\nid:${canal}\ndestination:/topic/flottes/${flotteId}/${canal}\n\n`);
-            }
-            console.log("Abonnements demandés pour la flotte", flotteId);
-        } else {
-            console.log(trame);
-        }
-    };
-    ws.onerror = () => console.error("Connexion WebSocket impossible.");
-})();
-```
-
-## Lancer le simulateur
-
-Dans un deuxième PowerShell, toujours à la racine du dépôt, lancez le trajet de démo.
+Pour viser un autre backend, passez son URL en argument :
 
 ```powershell
-java .\simulateur\SimulateurGps.java
+java .\simulateur\SimulateurApp.java http://127.0.0.1:8080
 ```
 
-Collez uniquement la valeur de l'`accessToken` du conducteur quand le terminal la demande, sans guillemets ni préfixe `Bearer`. La saisie est masquée. Le simulateur contacte `ws://127.0.0.1:8080/ws`.
+Arrêt avec `Ctrl+C`. Aucune authentification n'est utilisée (le backend autorise actuellement toutes les requêtes).
 
-Pour adapter le trajet à votre base, indiquez dans l'ordre l'identifiant du véhicule, la latitude et la longitude du centre, puis le rayon en mètres.
+## Fonctionnement
 
-```powershell
-java .\simulateur\SimulateurGps.java 4 48.1 2.1 1000
+Deux tâches tournent sur un même thread, ce qui évite tout accès concurrent à l'état des véhicules.
+
+| Tâche | Fréquence | Rôle |
+|---|---|---|
+| Rafraîchissement | toutes les 30 s (dès le démarrage) | Met à jour la liste des véhicules simulés |
+| Tick | toutes les 3 s | Fait avancer chaque véhicule et envoie les positions |
+
+### Rafraîchissement
+
+1. `GET /flottes` : liste des flottes avec leur zone (centre et rayon). Une flotte sans zone est ignorée.
+2. `GET /api/vehicules/flotte/{id}` pour chaque flotte.
+3. Seuls les véhicules avec `actif = true` sont simulés.
+4. Un nouveau véhicule apparaît dans une position aléatoire dans la moitié centrale de sa zone. Un véhicule déjà connu garde son état. Un véhicule devenu inactif ou supprimé est retiré.
+
+### Tick
+
+Chaque véhicule avance, puis toutes les positions sont envoyées en une seule requête :
+
+```
+POST /app/positions
+Content-Type: application/json
+
+[
+  { "vehiculeId": 1, "latitude": 49.4171, "longitude": 2.8264, "timestamp": "2026-12-01T19:32:20Z" },
+  { "vehiculeId": 2, "latitude": 49.4180, "longitude": 2.8250, "timestamp": "2026-12-01T19:32:20Z" }
+]
 ```
 
-## Vérifier le résultat
+Le timestamp est en UTC (ISO 8601), identique pour tous les véhicules d'un même envoi. Une réponse HTTP non 2xx est affichée dans la console, sans interrompre le simulateur.
 
-- Le terminal affiche quatre étapes, du départ au centre jusqu'au retour. Le gestionnaire reçoit quatre messages de position.
-- Le premier point hors zone ouvre une alerte. Le deuxième point hors zone conserve cette alerte. Le retour déclenche `CLOTUREE`, avec le même `alerteId` que `OUVERTE`.
-- Si une alerte était déjà ouverte, le premier point au centre la clôture. Pour identifier l'alerte de ce trajet, relevez l'identifiant de sa notification `OUVERTE`.
-- Dans Swagger, autorisez séparément le jeton du gestionnaire avec **Authorize**. Consultez `GET /api/flottes/{flotteId}/positions` pour vérifier le retour au centre, puis `GET /api/flottes/{flotteId}/alertes` pour vérifier que cette alerte a un `horodatageEntree`. La même ligne est visible dans la table `alerte` de [phpMyAdmin](http://localhost:7070).
+## Modèle de déplacement
+
+Chaque véhicule a une position, un cap (0 = nord, sens horaire) et une vitesse.
+
+- **Vitesse** : tirée entre 8 et 14 m/s (environ 30 à 50 km/h), soit 24 à 42 m par tick.
+- **Virages** : le cap est perturbé par un petit bruit aléatoire, et le changement de cap est limité à 25° par tick. Il n'y a donc ni téléportation ni demi-tour brutal.
+- **Rester dans la zone** : au-delà de 80 % du rayon, le véhicule oriente progressivement son cap vers le centre.
+
+## Véhicules de démo
+
+Un véhicule sur trois (`DEMO_MODULO = 3`, selon l'ordre de découverte) sort volontairement de sa zone pour déclencher des alertes, puis revient. Les autres restent dans leur zone.
+
+```mermaid
+stateDiagram-v2
+    [*] --> DANS_ZONE
+    DANS_ZONE --> SORTIE: après 45 à 90 s
+    SORTIE --> DEHORS: distance > 130 % du rayon
+    DEHORS --> RETOUR: après 15 à 30 s
+    RETOUR --> DANS_ZONE: distance < 50 % du rayon
+```
+
+- **SORTIE** et **RETOUR** : vitesse plus élevée (18 à 22 m/s) pour que la démo soit visible rapidement.
+- **DEHORS** : le véhicule continue de rouler hors de la zone.
+- Les durées sont tirées aléatoirement à chaque cycle.
+
+## Paramètres
+
+Les constantes se modifient en tête de [SimulateurApp.java](SimulateurApp.java) :
+
+| Constante | Valeur | Signification |
+|---|---|---|
+| `BASE_URL_DEFAUT` | `http://127.0.0.1:8080` | URL du backend par défaut |
+| `REFRESH_SECONDES` | 30 | Période de récupération des véhicules |
+| `TICK_SECONDES` | 3 | Période de déplacement et d'envoi |
+| `DEMO_MODULO` | 3 | Un véhicule sur N est un véhicule de démo |
+
+## Dépannage
+
+- `Erreur (rafraîchissement) : ...` : backend injoignable ou route REST indisponible.
+- `POST /app/positions -> HTTP 404` : la route HTTP `/app/positions` n'est pas encore exposée côté backend.
+- Aucun véhicule simulé : vérifier qu'ils sont actifs et que leur flotte a un centre et un rayon.
