@@ -7,6 +7,7 @@ public class CreateVehiculeDTO {
     private String immatriculation;
     private TypeVehicule type;
     private Long flotteId;
+    private Long conducteurId;
 
     public CreateVehiculeDTO() {
     }
@@ -14,11 +15,13 @@ public class CreateVehiculeDTO {
     public CreateVehiculeDTO(
             String immatriculation,
             TypeVehicule type,
-            Long flotteId) {
+            Long flotteId,
+            Long conducteurId) {
 
         this.immatriculation = immatriculation;
         this.type = type;
         this.flotteId = flotteId;
+        this.conducteurId = conducteurId;
     }
 
     public String getImmatriculation() {
@@ -39,6 +42,14 @@ public class CreateVehiculeDTO {
 
     public Long getFlotteId() {
         return flotteId;
+    }
+
+    public Long getConducteurId() {
+        return conducteurId;
+    }
+
+    public void setConducteurId(Long conducteurId) {
+        this.conducteurId = conducteurId;
     }
 
     public void setFlotteId(Long flotteId) {
