@@ -31,7 +31,19 @@ public class PositionService {
 
     @Transactional
     public PositionGpsMessage preparerPosition(PositionGpsRequest demande, Long conducteurId) {
-        if (demande.vehiculeId() == null || demande.vehiculeId() <= 0) {
+        return traiter(demande, conducteurId, false);
+    }
+
+    @Transactional
+    public PositionGpsMessage preparerPositionSimulee(PositionGpsRequest demande) {
+        return traiter(demande, null, true);
+    }
+
+    // Chaque appel HTTP pour un point passe par la transaction de ce service.
+    private PositionGpsMessage traiter(
+            PositionGpsRequest demande, Long conducteurId, boolean simulation
+    ) {
+        if (demande == null || demande.vehiculeId() == null || demande.vehiculeId() <= 0) {
             throw new IllegalArgumentException("L'identifiant du véhicule doit être positif.");
         }
 
@@ -42,7 +54,10 @@ public class PositionService {
                 .orElseThrow(() -> new IllegalArgumentException("Véhicule introuvable."));
 
         User conducteur = vehicule.getConducteur();
-        if (conducteur == null || !conducteur.getId().equals(conducteurId)) {
+        if (simulation && conducteur == null) {
+            throw new IllegalArgumentException("Ce véhicule n'a aucun conducteur affecté.");
+        }
+        if (!simulation && (conducteur == null || !conducteur.getId().equals(conducteurId))) {
             throw new IllegalArgumentException("Ce véhicule n'est pas affecté à ton compte.");
         }
 
