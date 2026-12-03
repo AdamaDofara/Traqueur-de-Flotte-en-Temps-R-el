@@ -3,13 +3,13 @@ package traqueur_flotte.controller;
 import org.springframework.context.annotation.Profile;
 import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.handler.annotation.MessageMapping;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 
 import traqueur_flotte.DTO.PositionGpsMessage;
 import traqueur_flotte.DTO.PositionGpsRequest;
 import traqueur_flotte.services.PositionService;
+import traqueur_flotte.services.PositionWebSocketPublisher;
 
 import java.security.Principal;
 
@@ -18,14 +18,14 @@ import java.security.Principal;
 public class PositionWebSocketController {
 
     private final PositionService positionService;
-    private final SimpMessagingTemplate messagerie;
+    private final PositionWebSocketPublisher diffuseur;
 
     public PositionWebSocketController(
             PositionService positionService,
-            SimpMessagingTemplate messagerie
+            PositionWebSocketPublisher diffuseur
     ) {
         this.positionService = positionService;
-        this.messagerie = messagerie;
+        this.diffuseur = diffuseur;
     }
 
     @MessageMapping("/positions")
@@ -33,8 +33,7 @@ public class PositionWebSocketController {
         Long conducteurId = Long.valueOf(utilisateur.getName());
         PositionGpsMessage position = positionService.preparerPosition(demande, conducteurId);
 
-        String destination = "/topic/flottes/" + position.flotteId() + "/positions";
-        messagerie.convertAndSend(destination, position);
+        diffuseur.diffuser(position);
     }
 
     @MessageExceptionHandler(IllegalArgumentException.class)

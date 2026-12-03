@@ -20,11 +20,12 @@ import java.util.concurrent.TimeUnit;
 /**
  * Simulateur de boîtiers GPS. Usage : java SimulateurApp.java [urlBackend]
  * Récupère les véhicules actifs via l'API REST, les fait avancer toutes les 3 s
- * et poste leurs positions en HTTP sur /api/app/positions.
+ * et poste leurs positions en HTTP sur /api/simulateur/positions.
  */
 public class SimulateurApp {
 
     static final String BASE_URL_DEFAUT = "http://127.0.0.1:8080";
+    static final String ROUTE_POSITIONS = "/api/simulateur/positions";
     static final int REFRESH_SECONDES = 30;
     static final int TICK_SECONDES = 3;
     static final double METRES_PAR_DEGRE = 111_320.0;
@@ -124,17 +125,24 @@ public class SimulateurApp {
     }
 
     final String baseUrl;
+    final String cleApi;
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     // Accédé uniquement depuis le thread unique du scheduler.
     final Map<Long, VehiculeSim> vehicules = new HashMap<>();
 
-    SimulateurApp(String baseUrl) {
+    SimulateurApp(String baseUrl, String cleApi) {
+        this.cleApi = cleApi;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
 
     public static void main(String[] args) {
         String url = args.length > 0 ? args[0] : BASE_URL_DEFAUT;
-        SimulateurApp app = new SimulateurApp(url);
+        String cleApi = System.getenv("SIMULATEUR_API_KEY");
+        if (cleApi == null || cleApi.isBlank()) {
+            System.err.println("Configure SIMULATEUR_API_KEY avant le lancement.");
+            return;
+        }
+        SimulateurApp app = new SimulateurApp(url, cleApi);
         System.out.println("Simulateur GPS démarré, backend : " + url);
 
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
@@ -168,10 +176,17 @@ public class SimulateurApp {
                 continue;
             }
             Zone zone = new Zone((Double) lat, (Double) lon, (Double) rayon);
+            if (!Double.isFinite(zone.lat()) || Math.abs(zone.lat()) >= 90
+                    || !Double.isFinite(zone.lon()) || Math.abs(zone.lon()) > 180
+                    || !Double.isFinite(zone.rayon()) || zone.rayon() <= 0) {
+                System.err.println("Zone invalide pour la flotte " + flotte.get("id"));
+                continue;
+            }
             long flotteId = ((Double) flotte.get("id")).longValue();
 
             for (Object v : listeJson(get("/api/vehicules/flotte/" + flotteId))) {
                 Map<?, ?> vehicule = (Map<?, ?>) v;
+                // Le backend met à jour actif lors des affectations et dissociations.
                 if (!Boolean.TRUE.equals(vehicule.get("actif"))) continue;
                 long id = ((Double) vehicule.get("id")).longValue();
                 actifs.add(id);
@@ -201,15 +216,27 @@ public class SimulateurApp {
                     v.id, v.lat, v.lon, timestamp));
         }
         json.append(']');
-        System.out.println("POST /api/app/positions -> " + json.toString());
-        HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/app/positions"))
+        System.out.println("POST " + ROUTE_POSITIONS + " -> " + json);
+        HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + ROUTE_POSITIONS))
                 .timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json")
+                .header("X-Simulateur-Key", cleApi)
                 .POST(HttpRequest.BodyPublishers.ofString(json.toString()))
                 .build();
         HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() / 100 != 2) {
-            System.err.println("POST /api/app/positions -> HTTP " + resp.statusCode() + " " + resp.body());
+            System.err.println("POST " + ROUTE_POSITIONS + " -> HTTP "
+                    + resp.statusCode() + " " + resp.body());
+            return;
+        }
+
+        // HTTP 200 signifie que le lot a été lu. Chaque point a son propre statut.
+        for (Object element : listeJson(resp.body())) {
+            Map<?, ?> resultat = (Map<?, ?>) element;
+            if (!Boolean.TRUE.equals(resultat.get("accepte"))) {
+                System.err.println("Position rejetée pour le véhicule "
+                        + resultat.get("vehiculeId") + " : " + resultat.get("erreur"));
+            }
         }
     }
 

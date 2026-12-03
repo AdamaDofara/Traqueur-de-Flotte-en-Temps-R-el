@@ -1,0 +1,101 @@
+package traqueur_flotte.controller;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import traqueur_flotte.DTO.PositionGpsMessage;
+import traqueur_flotte.DTO.PositionGpsRequest;
+import traqueur_flotte.services.PositionService;
+import traqueur_flotte.services.PositionWebSocketPublisher;
+
+@RestController
+@Profile("websocket-demo")
+@RequestMapping("/api/simulateur")
+public class SimulateurController {
+
+    private final PositionService positionService;
+    private final PositionWebSocketPublisher diffuseur;
+    private final byte[] cleServeur;
+
+    public SimulateurController(
+            PositionService positionService,
+            PositionWebSocketPublisher diffuseur,
+            @Value("${SIMULATEUR_API_KEY:}") String cleServeur
+    ) {
+        this.positionService = positionService;
+        this.diffuseur = diffuseur;
+        this.cleServeur = cleServeur.isBlank()
+                ? new byte[0] : cleServeur.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @PostMapping("/positions")
+    public List<ResultatPosition> recevoirPositions(
+            @RequestHeader(name = "X-Simulateur-Key", required = false) String cle,
+            @RequestBody List<PositionSimulee> lot
+    ) {
+        verifierCle(cle);
+        List<ResultatPosition> resultats = new ArrayList<>(lot.size());
+
+        // Chaque point est traité indépendamment. Un rejet métier ne bloque pas
+        // les positions valides du même lot.
+        for (int index = 0; index < lot.size(); index++) {
+            PositionSimulee point = lot.get(index);
+            if (point == null) {
+                resultats.add(new ResultatPosition(index, null, false, "Point manquant."));
+                continue;
+            }
+
+            PositionGpsMessage position;
+            try {
+                position = positionService.preparerPositionSimulee(
+                        new PositionGpsRequest(point.vehiculeId(), point.latitude(), point.longitude())
+                );
+            } catch (IllegalArgumentException exception) {
+                resultats.add(new ResultatPosition(index, point.vehiculeId(), false,
+                        exception.getMessage()));
+                continue;
+            }
+
+            diffuseur.diffuser(position);
+            resultats.add(new ResultatPosition(index, point.vehiculeId(), true, null));
+        }
+
+        return resultats;
+    }
+
+    private void verifierCle(String cle) {
+        if (cleServeur.length == 0) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "API du simulateur indisponible.");
+        }
+        if (cle == null || !MessageDigest.isEqual(
+                cleServeur, cle.getBytes(StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Clé du simulateur manquante ou invalide.");
+        }
+    }
+
+    // L'heure d'émission est acceptée. Le backend garde son heure de réception
+    // pour les positions et les alertes.
+    public record PositionSimulee(
+            Long vehiculeId, Double latitude, Double longitude, String timestamp
+    ) {
+    }
+
+    public record ResultatPosition(
+            int index, Long vehiculeId, boolean accepte, String erreur
+    ) {
+    }
+}
