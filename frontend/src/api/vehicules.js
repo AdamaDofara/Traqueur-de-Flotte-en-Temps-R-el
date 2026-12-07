@@ -18,3 +18,10 @@ export const LIBELLES_TYPE = {
   CAMION: 'Camion',
   MOTO: 'Moto',
 }
+
+// Nom de l'icône <Icon> pour chaque type.
+export const ICONES_TYPE = {
+  VOITURE: 'voiture',
+  CAMION: 'camion',
+  MOTO: 'moto',
+}

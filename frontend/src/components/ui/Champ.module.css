@@ -1,0 +1,76 @@
+.champ {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.entete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.label {
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--color-text);
+}
+
+.facultatif {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.saisie {
+  position: relative;
+}
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #c9d0d8;
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  font-size: 16px;
+}
+
+.input:focus-visible {
+  outline: 3px solid var(--color-accent-bg);
+  border-color: var(--color-accent);
+  outline-offset: 0;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+
+.saisie:has(.oeil) .input {
+  padding-right: 52px;
+}
+
+.oeil {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: var(--tap-min);
+  height: var(--tap-min);
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-field);
+}
+
+.aide {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.erreur {
+  font-size: 14px;
+  color: var(--color-error);
+}

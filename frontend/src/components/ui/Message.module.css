@@ -1,0 +1,21 @@
+.message {
+  padding: 14px 16px;
+  border-radius: var(--radius-field);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.info {
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
+}
+
+.erreur {
+  background: var(--color-error-bg);
+  color: var(--color-error);
+}
+
+.alerte {
+  background: var(--color-alert-bg);
+  color: var(--color-alert-text);
+}
