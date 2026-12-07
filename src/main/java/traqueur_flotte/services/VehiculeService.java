@@ -40,18 +40,27 @@ public class VehiculeService {
     // UC14 - Ajouter un véhicule à une flotte
     public VehiculeResponseDTO creerVehicule(CreateVehiculeDTO dto) {
 
-        if (vehiculeRepository.existsByImmatriculation(dto.getImmatriculation())) {
-            throw new RuntimeException("Cette immatriculation existe déjà.");
+        if (dto == null) {
+            throw requeteInvalide("Les informations du véhicule sont obligatoires.");
+        }
+        String immatriculation = immatriculationObligatoire(dto.getImmatriculation());
+        if (dto.getType() == null) {
+            throw requeteInvalide("Le type du véhicule est obligatoire (VOITURE, CAMION ou MOTO).");
+        }
+        if (dto.getFlotteId() == null) {
+            throw requeteInvalide("La flotte du véhicule est obligatoire.");
+        }
+
+        if (vehiculeRepository.existsByImmatriculation(immatriculation)) {
+            throw immatriculationDejaUtilisee();
         }
 
         Flotte flotte = flotteRepository.findById(dto.getFlotteId())
-                .orElseThrow(() ->
-                        new RuntimeException("Flotte introuvable.")
-                );
+                .orElseThrow(() -> introuvable("Flotte introuvable."));
 
         Vehicule vehicule = new Vehicule();
 
-        vehicule.setImmatriculation(dto.getImmatriculation());
+        vehicule.setImmatriculation(immatriculation);
         vehicule.setType(dto.getType());
         vehicule.setActif(false);
         vehicule.setFlotte(flotte);
@@ -73,12 +82,7 @@ public class VehiculeService {
     // UC16 - Consulter le détail d'un véhicule
     public VehiculeResponseDTO getVehicule(Long id) {
 
-        Vehicule vehicule = vehiculeRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Véhicule introuvable.")
-                );
-
-        return convertirEnDTO(vehicule);
+        return convertirEnDTO(trouverVehicule(id));
     }
 
     // UC17 - Modifier un véhicule
@@ -86,18 +90,23 @@ public class VehiculeService {
             Long id,
             UpdateVehiculeDTO dto) {
 
-        Vehicule vehicule = vehiculeRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Véhicule introuvable.")
-                );
-
-        if (!vehicule.getImmatriculation().equals(dto.getImmatriculation())
-                && vehiculeRepository.existsByImmatriculation(dto.getImmatriculation())) {
-
-            throw new RuntimeException("Cette immatriculation existe déjà.");
+        if (dto == null) {
+            throw requeteInvalide("Les informations du véhicule sont obligatoires.");
+        }
+        String immatriculation = immatriculationObligatoire(dto.getImmatriculation());
+        if (dto.getType() == null) {
+            throw requeteInvalide("Le type du véhicule est obligatoire (VOITURE, CAMION ou MOTO).");
         }
 
-        vehicule.setImmatriculation(dto.getImmatriculation());
+        Vehicule vehicule = trouverVehicule(id);
+
+        if (!vehicule.getImmatriculation().equals(immatriculation)
+                && vehiculeRepository.existsByImmatriculation(immatriculation)) {
+
+            throw immatriculationDejaUtilisee();
+        }
+
+        vehicule.setImmatriculation(immatriculation);
         vehicule.setType(dto.getType());
 
         Vehicule vehiculeSauvegarde = vehiculeRepository.save(vehicule);
@@ -108,12 +117,7 @@ public class VehiculeService {
     // UC18 - Supprimer un véhicule
     public void supprimerVehicule(Long id) {
 
-        Vehicule vehicule = vehiculeRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Véhicule introuvable.")
-                );
-
-        vehiculeRepository.delete(vehicule);
+        vehiculeRepository.delete(trouverVehicule(id));
     }
 
     // UC19 - Associer un conducteur
@@ -122,28 +126,28 @@ public class VehiculeService {
             Long vehiculeId,
             Long conducteurId) {
 
-        Vehicule vehicule = vehiculeRepository.findById(vehiculeId)
-                .orElseThrow(() ->
-                        new RuntimeException("Véhicule introuvable.")
-                );
+        if (conducteurId == null) {
+            throw requeteInvalide("Le conducteur à associer est obligatoire.");
+        }
+
+        Vehicule vehicule = trouverVehicule(vehiculeId);
 
         User conducteur = userRepository.findById(conducteurId)
-                .orElseThrow(() ->
-                        new RuntimeException("Utilisateur introuvable.")
-                );
+                .orElseThrow(() -> introuvable("Utilisateur introuvable."));
 
         if (conducteur.getRole() != Role.CONDUCTEUR) {
-            throw new RuntimeException(
-                    "Cet utilisateur n'a pas le rôle CONDUCTEUR."
-            );
+            throw requeteInvalide("Cet utilisateur n'est pas un conducteur.");
         }
 
         vehiculeRepository.findByConducteurId(conducteurId)
-                .ifPresent(v -> {
-                    throw new RuntimeException(
-                            "Ce conducteur est déjà associé à un autre véhicule."
-                    );
+                .ifPresent(autre -> {
+                    throw conflit("Ce conducteur est déjà associé au véhicule "
+                            + autre.getImmatriculation() + ".");
                 });
+
+        if (vehicule.getConducteur() != null) {
+            throw conflit("Ce véhicule a déjà un conducteur. Dissociez-le d'abord.");
+        }
 
         vehicule.setConducteur(conducteur);
         // Seul un véhicule avec conducteur est suivi (et animé par le simulateur).
@@ -158,10 +162,7 @@ public class VehiculeService {
     @Transactional
     public VehiculeResponseDTO dissocierConducteur(Long vehiculeId) {
 
-        Vehicule vehicule = vehiculeRepository.findById(vehiculeId)
-                .orElseThrow(() ->
-                        new RuntimeException("Véhicule introuvable.")
-                );
+        Vehicule vehicule = trouverVehicule(vehiculeId);
 
         vehicule.setConducteur(null);
         vehicule.setActif(false);
@@ -198,6 +199,34 @@ public class VehiculeService {
                 vehicule.getDerniereLongitude(),
                 recueA == null ? null : recueA.toString()
         );
+    }
+
+    private Vehicule trouverVehicule(Long id) {
+        return vehiculeRepository.findById(id)
+                .orElseThrow(() -> introuvable("Véhicule introuvable."));
+    }
+
+    private String immatriculationObligatoire(String immatriculation) {
+        if (immatriculation == null || immatriculation.isBlank()) {
+            throw requeteInvalide("L'immatriculation est obligatoire.");
+        }
+        return immatriculation.trim();
+    }
+
+    private static ResponseStatusException immatriculationDejaUtilisee() {
+        return conflit("Cette immatriculation est déjà utilisée.");
+    }
+
+    private static ResponseStatusException introuvable(String message) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, message);
+    }
+
+    private static ResponseStatusException conflit(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    }
+
+    private static ResponseStatusException requeteInvalide(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 
     // Conversion Entity -> DTO

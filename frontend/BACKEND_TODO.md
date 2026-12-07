@@ -24,6 +24,12 @@ UPDATE alerte a JOIN vehicule v ON v.vehicule_id = a.vehicule_id
 SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 ```
 
+## Traité côté back (suite de ce fichier)
+
+| Sujet | Ce qui a changé |
+|---|---|
+| Erreurs | Toute `ResponseStatusException` renvoie `{ "erreur": "message" }` (`ApiExceptionHandler`), comme `/api/users`. `VehiculeService` renvoie 400 / 404 / 409 avec un message au lieu de 500. Nouveau : 409 « Ce véhicule a déjà un conducteur. Dissociez-le d'abord. » (l'ancien conducteur n'est plus écrasé). JSON illisible ou paramètre invalide → 400 lisible. |
+
 ## Compensé côté front
 
 | Constat | Ce que fait le front | Évolution souhaitée |
@@ -31,7 +37,6 @@ SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 | Les messages de position n'ont pas de vitesse | Vitesse calculée entre les deux dernières positions (`utils/geo.js → vitesseKmh`) | Champ `vitesseKmh` dans `PositionGpsMessage` |
 | `AlerteResponseDTO` renvoie des `LocalDateTime` UTC sans fuseau | Le front ajoute `Z` à la lecture (`api/alertes.js → lireDateUtc`) | Renvoyer un `Instant` (ISO avec `Z`), comme `recueA` et `horodatage` |
 | Le back ne garde que la dernière position | Trajet gardé en mémoire, 200 positions max par véhicule (`realtime/trails.js`) | Historique de positions, si besoin d'un tracé après rechargement |
-| Les erreurs `ResponseStatusException` n'ont pas de corps lisible par défaut | Messages par code HTTP dans `api/client.js → messageErreur` | Format d'erreur unique `{ erreur }` pour toutes les routes |
 | `/ws` n'autorise aucune origine | Le proxy Vite réécrit l'en-tête `Origin` (`vite.config.ts`) | `setAllowedOrigins(...)` pour un déploiement sans proxy |
 
 ## Manquant pour les espaces gestionnaire et administrateur (pas encore développés)
@@ -45,4 +50,3 @@ Rien n'est mocké pour l'instant : ces écrans ne sont pas commencés. Liste rep
 - Nom du conducteur dans `VehiculeResponseDTO`, nom du gestionnaire dans `FlotteDTO`.
 - `GET /flottes`, `GET /api/vehicules/**`, `GET /api/users` sont publics (`anyRequest().permitAll()`) ;
   `GET /api/users` expose ainsi l'e-mail et le téléphone de tous les comptes sans authentification.
-- `VehiculeService` lève des `RuntimeException` (réponse 500) pour « introuvable » ou « déjà associé » au lieu de 404 / 409.
