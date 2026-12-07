@@ -35,3 +35,16 @@ build/
 ### VS Code ###
 .vscode/
 /bin/
+
+
+### Secrets ###
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+### Front ###
+frontend/node_modules/
+frontend/dist/
