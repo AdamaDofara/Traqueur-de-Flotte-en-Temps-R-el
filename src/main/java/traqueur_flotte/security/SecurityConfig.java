@@ -116,7 +116,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
                                 "/api/flottes/{flotteId}/alertes",
-                                "/api/flottes/{flotteId}/positions"
+                                "/api/flottes/{flotteId}/positions",
+                                "/api/vehicules/conducteur/{conducteurId}",
+                                "/api/conducteurs/{conducteurId}/alertes"
                         ).authenticated()
                         .requestMatchers(
                                 "/api/users/inscription",

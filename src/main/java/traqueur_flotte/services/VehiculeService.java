@@ -1,9 +1,14 @@
 package traqueur_flotte.services;
 
+import java.time.Instant;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import traqueur_flotte.DTO.ConducteurVehiculeDTO;
 import traqueur_flotte.DTO.CreateVehiculeDTO;
 import traqueur_flotte.DTO.UpdateVehiculeDTO;
 import traqueur_flotte.DTO.VehiculeResponseDTO;
@@ -112,6 +117,7 @@ public class VehiculeService {
     }
 
     // UC19 - Associer un conducteur
+    @Transactional
     public VehiculeResponseDTO associerConducteur(
             Long vehiculeId,
             Long conducteurId) {
@@ -140,6 +146,8 @@ public class VehiculeService {
                 });
 
         vehicule.setConducteur(conducteur);
+        // Seul un véhicule avec conducteur est suivi (et animé par le simulateur).
+        vehicule.setActif(true);
 
         Vehicule vehiculeSauvegarde = vehiculeRepository.save(vehicule);
 
@@ -147,6 +155,7 @@ public class VehiculeService {
     }
 
     // UC20 - Dissocier un conducteur
+    @Transactional
     public VehiculeResponseDTO dissocierConducteur(Long vehiculeId) {
 
         Vehicule vehicule = vehiculeRepository.findById(vehiculeId)
@@ -155,10 +164,40 @@ public class VehiculeService {
                 );
 
         vehicule.setConducteur(null);
+        vehicule.setActif(false);
 
         Vehicule vehiculeSauvegarde = vehiculeRepository.save(vehicule);
 
         return convertirEnDTO(vehiculeSauvegarde);
+    }
+
+    // Véhicule du conducteur connecté, avec la zone de sa flotte
+    @Transactional(readOnly = true)
+    public ConducteurVehiculeDTO getVehiculeDuConducteur(Long conducteurId) {
+
+        Vehicule vehicule = vehiculeRepository.findByConducteurId(conducteurId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Aucun véhicule n'est associé à ce conducteur."
+                ));
+
+        Flotte flotte = vehicule.getFlotte();
+        Instant recueA = vehicule.getDernierePositionRecueA();
+
+        return new ConducteurVehiculeDTO(
+                vehicule.getId(),
+                vehicule.getImmatriculation(),
+                vehicule.getType(),
+                vehicule.getActif(),
+                flotte == null ? null : flotte.getId(),
+                flotte == null ? null : flotte.getNom(),
+                flotte == null ? null : flotte.getCentreLatitude(),
+                flotte == null ? null : flotte.getCentreLongitude(),
+                flotte == null ? null : flotte.getRayonMetres(),
+                vehicule.getDerniereLatitude(),
+                vehicule.getDerniereLongitude(),
+                recueA == null ? null : recueA.toString()
+        );
     }
 
     // Conversion Entity -> DTO

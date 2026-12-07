@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import traqueur_flotte.DTO.PositionGpsMessage;
 import traqueur_flotte.DTO.PositionGpsRequest;
 import traqueur_flotte.services.PositionService;
+import traqueur_flotte.services.PositionService.PositionTraitee;
 import traqueur_flotte.services.PositionWebSocketPublisher;
 
 @RestController
@@ -57,7 +57,7 @@ public class SimulateurController {
                 continue;
             }
 
-            PositionGpsMessage position;
+            PositionTraitee position;
             try {
                 position = positionService.preparerPositionSimulee(
                         new PositionGpsRequest(point.vehiculeId(), point.latitude(), point.longitude())
@@ -68,7 +68,7 @@ public class SimulateurController {
                 continue;
             }
 
-            diffuseur.diffuser(position);
+            diffuseur.diffuser(position.message(), position.conducteurId());
             resultats.add(new ResultatPosition(index, point.vehiculeId(), true, null));
         }
 

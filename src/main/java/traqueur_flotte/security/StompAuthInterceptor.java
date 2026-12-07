@@ -31,7 +31,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             Pattern.compile("/topic/flottes/([1-9][0-9]*)/(?:positions|alertes)");
 
     private static final Pattern CANAL_CONDUCTEUR =
-            Pattern.compile("/topic/conducteur/([1-9][0-9]*)/alertes");
+            Pattern.compile("/topic/conducteur/([1-9][0-9]*)/(?:alertes|positions)");
 
     private final JwtDecoder jwtDecoder;
     private final JwtAuthenticationConverter jwtConverter;

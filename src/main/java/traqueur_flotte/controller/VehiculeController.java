@@ -2,8 +2,14 @@ package traqueur_flotte.controller;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import traqueur_flotte.DTO.AssocierConducteurDTO;
+import traqueur_flotte.DTO.ConducteurVehiculeDTO;
 import traqueur_flotte.DTO.CreateVehiculeDTO;
 import traqueur_flotte.DTO.UpdateVehiculeDTO;
 import traqueur_flotte.DTO.VehiculeResponseDTO;
@@ -52,6 +59,34 @@ public class VehiculeController {
                 vehiculeService.getVehiculesParFlotte(flotteId);
 
         return ResponseEntity.ok(vehicules);
+    }
+
+    // Le conducteur connecté consulte son véhicule et la zone de sa flotte
+    @GetMapping("/conducteur/{conducteurId}")
+    @Operation(summary = "Consulter le véhicule du conducteur connecté")
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<ConducteurVehiculeDTO> getVehiculeDuConducteur(
+            @PathVariable Long conducteurId,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        verifierConducteurConnecte(conducteurId, jwt);
+
+        return ResponseEntity.ok(
+                vehiculeService.getVehiculeDuConducteur(conducteurId)
+        );
+    }
+
+    private void verifierConducteurConnecte(Long conducteurId, Jwt jwt) {
+        if (jwt == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Authentification requise."
+            );
+        }
+        if (!String.valueOf(conducteurId).equals(jwt.getSubject())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Accès réservé au conducteur concerné."
+            );
+        }
     }
 
     // UC16 - Consulter le détail d'un véhicule

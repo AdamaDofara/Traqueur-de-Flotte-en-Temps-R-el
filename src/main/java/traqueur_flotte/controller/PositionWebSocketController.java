@@ -6,9 +6,9 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 
-import traqueur_flotte.DTO.PositionGpsMessage;
 import traqueur_flotte.DTO.PositionGpsRequest;
 import traqueur_flotte.services.PositionService;
+import traqueur_flotte.services.PositionService.PositionTraitee;
 import traqueur_flotte.services.PositionWebSocketPublisher;
 
 import java.security.Principal;
@@ -31,9 +31,9 @@ public class PositionWebSocketController {
     @MessageMapping("/positions")
     public void recevoirPosition(PositionGpsRequest demande, Principal utilisateur) {
         Long conducteurId = Long.valueOf(utilisateur.getName());
-        PositionGpsMessage position = positionService.preparerPosition(demande, conducteurId);
+        PositionTraitee position = positionService.preparerPosition(demande, conducteurId);
 
-        diffuseur.diffuser(position);
+        diffuseur.diffuser(position.message(), position.conducteurId());
     }
 
     @MessageExceptionHandler(IllegalArgumentException.class)

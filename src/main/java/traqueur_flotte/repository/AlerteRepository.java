@@ -18,4 +18,8 @@ public interface AlerteRepository extends JpaRepository<Alerte, Long> {
     List<Alerte> findByVehicule_Flotte_IdOrderByHorodatageSortieDescIdDesc(
             Long flotteId
     );
+
+    List<Alerte> findByConducteur_IdOrderByHorodatageSortieDescIdDesc(
+            Long conducteurId
+    );
 }

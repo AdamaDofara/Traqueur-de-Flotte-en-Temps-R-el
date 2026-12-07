@@ -49,6 +49,28 @@ public class AlerteService {
                 .toList();
     }
 
+    // Alertes déclenchées pendant que le conducteur conduisait, quel que soit le véhicule.
+    @Transactional(readOnly = true)
+    public List<AlerteResponseDTO> listerParConducteur(Long conducteurId, Long utilisateurId) {
+        if (!conducteurId.equals(utilisateurId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Accès réservé au conducteur concerné."
+            );
+        }
+
+        userRepository.findById(utilisateurId)
+                .filter(User::isActif)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Compte inaccessible."
+                ));
+
+        return alerteRepository
+                .findByConducteur_IdOrderByHorodatageSortieDescIdDesc(conducteurId)
+                .stream()
+                .map(this::versDto)
+                .toList();
+    }
+
     private void verifierAccesFlotte(Long flotteId, User utilisateur) {
         if (utilisateur.getRole() == Role.ADMINISTRATEUR) {
             if (!flotteRepository.existsById(flotteId)) {

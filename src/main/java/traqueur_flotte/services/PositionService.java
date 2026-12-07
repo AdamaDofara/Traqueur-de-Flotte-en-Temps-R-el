@@ -29,18 +29,22 @@ public class PositionService {
         this.zoneFlotteService = zoneFlotteService;
     }
 
+    // Le message diffusé et le conducteur du véhicule, qui reçoit aussi sa position.
+    public record PositionTraitee(PositionGpsMessage message, Long conducteurId) {
+    }
+
     @Transactional
-    public PositionGpsMessage preparerPosition(PositionGpsRequest demande, Long conducteurId) {
+    public PositionTraitee preparerPosition(PositionGpsRequest demande, Long conducteurId) {
         return traiter(demande, conducteurId, false);
     }
 
     @Transactional
-    public PositionGpsMessage preparerPositionSimulee(PositionGpsRequest demande) {
+    public PositionTraitee preparerPositionSimulee(PositionGpsRequest demande) {
         return traiter(demande, null, true);
     }
 
     // Chaque appel HTTP pour un point passe par la transaction de ce service.
-    private PositionGpsMessage traiter(
+    private PositionTraitee traiter(
             PositionGpsRequest demande, Long conducteurId, boolean simulation
     ) {
         if (demande == null || demande.vehiculeId() == null || demande.vehiculeId() <= 0) {
@@ -73,13 +77,14 @@ public class PositionService {
                 vehicule, flotte, demande.latitude(), demande.longitude(), recueA
         );
 
-        return new PositionGpsMessage(
+        PositionGpsMessage message = new PositionGpsMessage(
                 vehicule.getId(),
                 flotte.getId(),
                 demande.latitude(),
                 demande.longitude(),
                 recueA.toString()
         );
+        return new PositionTraitee(message, conducteur.getId());
     }
 
     private void verifierCoordonnee(Double valeur, double min, double max, String nom) {

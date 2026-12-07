@@ -65,6 +65,7 @@ public class ZoneFlotteService {
         if (horsZone && alerteOuverte.isEmpty()) {
             Alerte alerte = new Alerte();
             alerte.setVehicule(vehicule);
+            alerte.setConducteur(vehicule.getConducteur());
             alerte.setHorodatageSortie(heureUtc);
             alerte.setLatitudeSortie(latitude);
             alerte.setLongitudeSortie(longitude);
