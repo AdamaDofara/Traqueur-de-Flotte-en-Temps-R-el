@@ -38,6 +38,7 @@ public class VehiculeService {
     }
 
     // UC14 - Ajouter un véhicule à une flotte
+    @Transactional
     public VehiculeResponseDTO creerVehicule(CreateVehiculeDTO dto) {
 
         if (dto == null) {
@@ -71,6 +72,7 @@ public class VehiculeService {
     }
 
     // UC15 - Consulter les véhicules d'une flotte
+    @Transactional(readOnly = true)
     public List<VehiculeResponseDTO> getVehiculesParFlotte(Long flotteId) {
 
         return vehiculeRepository.findByFlotteId(flotteId)
@@ -80,12 +82,14 @@ public class VehiculeService {
     }
 
     // UC16 - Consulter le détail d'un véhicule
+    @Transactional(readOnly = true)
     public VehiculeResponseDTO getVehicule(Long id) {
 
         return convertirEnDTO(trouverVehicule(id));
     }
 
     // UC17 - Modifier un véhicule
+    @Transactional
     public VehiculeResponseDTO modifierVehicule(
             Long id,
             UpdateVehiculeDTO dto) {
@@ -235,16 +239,17 @@ public class VehiculeService {
 
         Long flotteId = null;
         Long conducteurId = null;
+        User conducteur = vehicule.getConducteur();
 
         if (vehicule.getFlotte() != null) {
             flotteId = vehicule.getFlotte().getId();
         }
 
-        if (vehicule.getConducteur() != null) {
-            conducteurId = vehicule.getConducteur().getId();
+        if (conducteur != null) {
+            conducteurId = conducteur.getId();
         }
 
-        return new VehiculeResponseDTO(
+        VehiculeResponseDTO dto = new VehiculeResponseDTO(
                 vehicule.getId(),
                 vehicule.getImmatriculation(),
                 vehicule.getType(),
@@ -252,5 +257,10 @@ public class VehiculeService {
                 flotteId,
                 conducteurId
         );
+        if (conducteur != null) {
+            dto.setConducteurPrenom(conducteur.getPrenom());
+            dto.setConducteurNom(conducteur.getNom());
+        }
+        return dto;
     }
 }

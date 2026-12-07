@@ -10,6 +10,9 @@ public class VehiculeResponseDTO {
     private Boolean actif;
     private Long flotteId;
     private Long conducteurId;
+    // Conducteur associé (null si aucun)
+    private String conducteurPrenom;
+    private String conducteurNom;
 
     public VehiculeResponseDTO() {
     }
@@ -76,5 +79,21 @@ public class VehiculeResponseDTO {
 
     public void setConducteurId(Long conducteurId) {
         this.conducteurId = conducteurId;
+    }
+
+    public String getConducteurPrenom() {
+        return conducteurPrenom;
+    }
+
+    public void setConducteurPrenom(String conducteurPrenom) {
+        this.conducteurPrenom = conducteurPrenom;
+    }
+
+    public String getConducteurNom() {
+        return conducteurNom;
+    }
+
+    public void setConducteurNom(String conducteurNom) {
+        this.conducteurNom = conducteurNom;
     }
 }

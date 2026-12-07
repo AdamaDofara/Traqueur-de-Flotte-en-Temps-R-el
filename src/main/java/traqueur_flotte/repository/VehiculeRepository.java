@@ -18,6 +18,8 @@ public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
 
     long countByFlotteIdAndActifTrue(Long flotteId);
 
+    long countByFlotteId(Long flotteId);
+
     boolean existsByImmatriculation(String immatriculation);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -8,6 +8,10 @@ public class VehiculeDTO {
     private String immatriculation;
     private TypeVehicule type;
     private boolean actif;
+    // Conducteur associé (null si aucun)
+    private Long conducteurId;
+    private String conducteurPrenom;
+    private String conducteurNom;
 
     public VehiculeDTO() {
     }
@@ -42,5 +46,29 @@ public class VehiculeDTO {
 
     public void setActif(boolean actif) {
         this.actif = actif;
+    }
+
+    public Long getConducteurId() {
+        return conducteurId;
+    }
+
+    public void setConducteurId(Long conducteurId) {
+        this.conducteurId = conducteurId;
+    }
+
+    public String getConducteurPrenom() {
+        return conducteurPrenom;
+    }
+
+    public void setConducteurPrenom(String conducteurPrenom) {
+        this.conducteurPrenom = conducteurPrenom;
+    }
+
+    public String getConducteurNom() {
+        return conducteurNom;
+    }
+
+    public void setConducteurNom(String conducteurNom) {
+        this.conducteurNom = conducteurNom;
     }
 }

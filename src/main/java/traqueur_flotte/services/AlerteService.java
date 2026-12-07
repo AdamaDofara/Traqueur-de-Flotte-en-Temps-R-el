@@ -12,8 +12,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import traqueur_flotte.DTO.AlerteResponseDTO;
 import traqueur_flotte.model.Alerte;
+import traqueur_flotte.model.Flotte;
 import traqueur_flotte.model.Role;
 import traqueur_flotte.model.User;
+import traqueur_flotte.model.Vehicule;
 import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.FlotteRepository;
 import traqueur_flotte.repository.UserRepository;
@@ -97,15 +99,29 @@ public class AlerteService {
     }
 
     private AlerteResponseDTO versDto(Alerte alerte) {
+        Vehicule vehicule = alerte.getVehicule();
+        Flotte flotte = vehicule.getFlotte();
+        User gestionnaire = flotte == null ? null : flotte.getGestionnaire();
+        User conducteur = alerte.getConducteur();
+
         return new AlerteResponseDTO(
                 alerte.getId(),
-                alerte.getVehicule().getId(),
+                vehicule.getId(),
                 enUtc(alerte.getHorodatageSortie()),
                 alerte.getLatitudeSortie(),
                 alerte.getLongitudeSortie(),
                 enUtc(alerte.getHorodatageEntree()),
                 alerte.getLatitudeEntree(),
-                alerte.getLongitudeEntree()
+                alerte.getLongitudeEntree(),
+                vehicule.getImmatriculation(),
+                flotte == null ? null : flotte.getId(),
+                flotte == null ? null : flotte.getNom(),
+                conducteur == null ? null : conducteur.getId(),
+                conducteur == null ? null : conducteur.getPrenom(),
+                conducteur == null ? null : conducteur.getNom(),
+                gestionnaire == null ? null : gestionnaire.getId(),
+                gestionnaire == null ? null : gestionnaire.getPrenom(),
+                gestionnaire == null ? null : gestionnaire.getNom()
         );
     }
 

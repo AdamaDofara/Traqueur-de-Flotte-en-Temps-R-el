@@ -31,6 +31,7 @@ SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 | Erreurs | Toute `ResponseStatusException` renvoie `{ "erreur": "message" }` (`ApiExceptionHandler`), comme `/api/users`. `VehiculeService` renvoie 400 / 404 / 409 avec un message au lieu de 500. Nouveau : 409 « Ce véhicule a déjà un conducteur. Dissociez-le d'abord. » (l'ancien conducteur n'est plus écrasé). JSON illisible ou paramètre invalide → 400 lisible. |
 | Dates | `AlerteResponseDTO.horodatageSortie` / `horodatageEntree` sont des `Instant` : `"2026-03-14T09:26:53Z"`. Colonnes inchangées (UTC). `lireDateUtc` accepte les deux formats. |
 | Vitesse | `PositionGpsMessage.vitesseKmh` (STOMP et `GET /api/flottes/{id}/positions`) et `ConducteurVehiculeDTO.derniereVitesseKmh`. Le simulateur envoie sa vitesse ; sinon le back la calcule entre deux positions (1 à 120 s d'écart), sinon `null`. Le front utilise `vitesseKmh` et calcule seulement si elle manque. |
+| Noms et compteurs | `VehiculeResponseDTO` + `conducteurPrenom`, `conducteurNom`. `VehiculeDTO` (détail de flotte) + `conducteurId`, `conducteurPrenom`, `conducteurNom`. `FlotteDTO` + `gestionnairePrenom`, `gestionnaireNom`, `nombreVehicules`, `nombreVehiculesActifs`. `FlotteDetailDTO` + `gestionnairePrenom`, `gestionnaireNom`. `AlerteResponseDTO` + `immatriculation`, `flotteId`, `flotteNom`, `conducteurId`, `conducteurPrenom`, `conducteurNom` (conducteur au moment de la sortie), `gestionnaireId`, `gestionnairePrenom`, `gestionnaireNom`. |
 
 ## Compensé côté front
 
@@ -47,6 +48,5 @@ Rien n'est mocké pour l'instant : ces écrans ne sont pas commencés. Liste rep
 - `PUT` et `DELETE /flottes/{id}` (modifier la zone, supprimer une flotte).
 - Recherche d'un compte CONDUCTEUR par e-mail, pour l'association (`PUT /api/vehicules/{id}/conducteur` attend un `conducteurId`).
 - Activer / désactiver un compte (admin).
-- Nom du conducteur dans `VehiculeResponseDTO`, nom du gestionnaire dans `FlotteDTO`.
 - `GET /flottes`, `GET /api/vehicules/**`, `GET /api/users` sont publics (`anyRequest().permitAll()`) ;
   `GET /api/users` expose ainsi l'e-mail et le téléphone de tous les comptes sans authentification.

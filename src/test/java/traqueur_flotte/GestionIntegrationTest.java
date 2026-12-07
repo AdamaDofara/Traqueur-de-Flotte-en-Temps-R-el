@@ -325,6 +325,52 @@ class GestionIntegrationTest {
         ).message().vitesseKmh());
     }
 
+    // ---------------------------------------------------------------- ④ noms et compteurs
+
+    @Test
+    void flottesIndiquentGestionnaireEtCompteurs() throws Exception {
+        creerVehicule(flotte, null);
+
+        String flottes = appeler("GET", "/flottes/gestionnaire/" + gestionnaire.getId(), null, null).body();
+        assertTrue(flottes.contains("\"gestionnairePrenom\":\"Camille\""), flottes);
+        assertTrue(flottes.contains("\"gestionnaireNom\":\"Martin\""), flottes);
+        assertTrue(flottes.contains("\"nombreVehicules\":2"), flottes);
+        assertTrue(flottes.contains("\"nombreVehiculesActifs\":1"), flottes);
+
+        String detail = appeler("GET", "/flottes/" + flotte.getId() + "?utilisateurId=" + gestionnaire.getId(),
+                null, null).body();
+        assertTrue(detail.contains("\"gestionnaireNom\":\"Martin\""), detail);
+        assertTrue(detail.contains("\"conducteurId\":" + conducteur.getId()), detail);
+        assertTrue(detail.contains("\"conducteurPrenom\":\"Thomas\""), detail);
+        assertTrue(detail.contains("\"conducteurNom\":\"Leroy\""), detail);
+    }
+
+    @Test
+    void vehiculesIndiquentLeNomDuConducteur() throws Exception {
+        String vehicules = appeler("GET", "/api/vehicules/flotte/" + flotte.getId(), null, null).body();
+        assertTrue(vehicules.contains("\"conducteurPrenom\":\"Thomas\""), vehicules);
+        assertTrue(vehicules.contains("\"conducteurNom\":\"Leroy\""), vehicules);
+
+        String detail = appeler("GET", "/api/vehicules/" + vehicule.getId(), null, null).body();
+        assertTrue(detail.contains("\"conducteurNom\":\"Leroy\""), detail);
+    }
+
+    @Test
+    void alertesIndiquentVehiculeFlotteConducteurEtGestionnaire() throws Exception {
+        creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 4, 1, 10, 0), null);
+
+        String alertes = appeler("GET", "/api/flottes/" + flotte.getId() + "/alertes",
+                creerJeton(gestionnaire), null).body();
+        assertTrue(alertes.contains("\"immatriculation\":\"" + vehicule.getImmatriculation() + "\""), alertes);
+        assertTrue(alertes.contains("\"flotteId\":" + flotte.getId()), alertes);
+        assertTrue(alertes.contains("\"flotteNom\":\"" + flotte.getNom() + "\""), alertes);
+        assertTrue(alertes.contains("\"conducteurId\":" + conducteur.getId()), alertes);
+        assertTrue(alertes.contains("\"conducteurPrenom\":\"Thomas\",\"conducteurNom\":\"Leroy\""), alertes);
+        assertTrue(alertes.contains("\"gestionnaireId\":" + gestionnaire.getId()), alertes);
+        assertTrue(alertes.contains("\"gestionnairePrenom\":\"Camille\",\"gestionnaireNom\":\"Martin\""),
+                alertes);
+    }
+
     // ---------------------------------------------------------------- outils
 
     private static void assertVitesseProcheDe36(Double vitesseKmh) {
@@ -394,8 +440,8 @@ class GestionIntegrationTest {
 
     private User creerCompte(Role role) {
         User utilisateur = new User();
-        utilisateur.setNom("Gestion");
-        utilisateur.setPrenom("Test");
+        utilisateur.setNom(role == Role.GESTIONNAIRE ? "Martin" : "Leroy");
+        utilisateur.setPrenom(role == Role.GESTIONNAIRE ? "Camille" : "Thomas");
         utilisateur.setEmail(UUID.randomUUID() + "@example.test");
         utilisateur.setMotDePasse("Fixture-test");
         utilisateur.setRole(role);

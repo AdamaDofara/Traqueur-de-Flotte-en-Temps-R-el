@@ -12,6 +12,8 @@ public class FlotteDetailDTO {
     private Double rayonMetres;
 
     private Long gestionnaireId;
+    private String gestionnairePrenom;
+    private String gestionnaireNom;
 
     private long nombreVehiculesActifs;
 
@@ -82,5 +84,21 @@ public class FlotteDetailDTO {
 
     public void setVehicules(List<VehiculeDTO> vehicules) {
         this.vehicules = vehicules;
+    }
+
+    public String getGestionnairePrenom() {
+        return gestionnairePrenom;
+    }
+
+    public void setGestionnairePrenom(String gestionnairePrenom) {
+        this.gestionnairePrenom = gestionnairePrenom;
+    }
+
+    public String getGestionnaireNom() {
+        return gestionnaireNom;
+    }
+
+    public void setGestionnaireNom(String gestionnaireNom) {
+        this.gestionnaireNom = gestionnaireNom;
     }
 }

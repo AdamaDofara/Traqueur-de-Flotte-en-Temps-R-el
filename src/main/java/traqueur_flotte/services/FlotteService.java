@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import traqueur_flotte.model.Flotte;
@@ -45,6 +46,7 @@ public class FlotteService {
     // UC09 - Créer une flotte
     // =========================================================
 
+    @Transactional
     public FlotteDTO creerFlotte(
             CreateFlotteDTO dto,
             Long gestionnaireId) {
@@ -126,6 +128,7 @@ public class FlotteService {
     // UC10 - Récupérer les flottes d'un gestionnaire
     // =========================================================
 
+    @Transactional(readOnly = true)
     public List<FlotteDTO> getFlottesByGestionnaire(
             Long gestionnaireId) {
 
@@ -164,6 +167,7 @@ public class FlotteService {
     // UC10 - L'administrateur peut voir toutes les flottes
     // =========================================================
 
+    @Transactional(readOnly = true)
     public List<FlotteDTO> getAllFlottes() {
 
         return flotteRepository
@@ -178,6 +182,7 @@ public class FlotteService {
     // UC11 - Récupérer le détail d'une flotte
     // =========================================================
 
+    @Transactional(readOnly = true)
     public FlotteDetailDTO getFlotteById(
             Long flotteId,
             Long utilisateurId) {
@@ -264,6 +269,14 @@ public class FlotteService {
             flotte.getGestionnaire().getId()
         );
 
+        dto.setGestionnairePrenom(
+            flotte.getGestionnaire().getPrenom()
+        );
+
+        dto.setGestionnaireNom(
+            flotte.getGestionnaire().getNom()
+        );
+
         dto.setVehicules(vehiculesDTO);
 
         dto.setNombreVehiculesActifs(
@@ -304,7 +317,23 @@ public class FlotteService {
             dto.setGestionnaireId(
                 flotte.getGestionnaire().getId()
             );
+
+            dto.setGestionnairePrenom(
+                flotte.getGestionnaire().getPrenom()
+            );
+
+            dto.setGestionnaireNom(
+                flotte.getGestionnaire().getNom()
+            );
         }
+
+        dto.setNombreVehicules(
+            vehiculeRepository.countByFlotteId(flotte.getId())
+        );
+
+        dto.setNombreVehiculesActifs(
+            vehiculeRepository.countByFlotteIdAndActifTrue(flotte.getId())
+        );
 
 
         return dto;
@@ -335,6 +364,21 @@ public class FlotteService {
         dto.setActif(
             vehicule.getActif()
         );
+
+        if (vehicule.getConducteur() != null) {
+
+            dto.setConducteurId(
+                vehicule.getConducteur().getId()
+            );
+
+            dto.setConducteurPrenom(
+                vehicule.getConducteur().getPrenom()
+            );
+
+            dto.setConducteurNom(
+                vehicule.getConducteur().getNom()
+            );
+        }
 
 
         return dto;
