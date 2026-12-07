@@ -1,0 +1,162 @@
+.pile {
+  display: grid;
+  gap: 16px;
+}
+
+.entete {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pile .entete {
+  margin-bottom: 0;
+}
+
+.identite {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nom {
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+
+.carte {
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card-mobile);
+}
+
+.details {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px 20px;
+}
+
+.statut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-accent-text);
+}
+
+.statut svg {
+  flex: none;
+}
+
+.statutAlerte {
+  color: var(--color-alert-text);
+}
+
+.statutAttente {
+  color: var(--color-text-secondary);
+}
+
+.mesures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  margin: 0;
+}
+
+.mesures dt {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.mesures dd {
+  margin: 2px 0 0;
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.mesures dd:global(.mono) {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 17px;
+}
+
+.pleineLargeur {
+  grid-column: 1 / -1;
+}
+
+.vehicule {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.tuile {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: var(--radius-card);
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+}
+
+.immatriculation {
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.discret {
+  color: var(--color-text-secondary);
+  font-size: 15px;
+}
+
+.resume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+
+.resumeTitre {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.texteAlerte {
+  color: var(--color-alert-text);
+}
+
+.lien,
+.lienBouton {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 4px;
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.lienBouton {
+  border: 0;
+  background: none;
+  font-size: 16px;
+}
+
+.indice {
+  margin-top: 8px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}

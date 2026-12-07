@@ -1,0 +1,87 @@
+.page {
+  display: grid;
+  gap: 16px;
+}
+
+.titre {
+  font-size: 28px;
+}
+
+.carte {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card-mobile);
+  padding: 20px;
+  display: grid;
+  gap: 20px;
+}
+
+.identite {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--conducteur-badge-bg);
+  color: var(--conducteur-badge-text);
+  font-family: var(--font-title);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.nomBloc {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nom {
+  font-family: var(--font-title);
+  font-size: 21px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.infos {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.infos > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.infos dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.infos dd {
+  margin: 0 0 0 28px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.vide {
+  color: var(--color-text-muted);
+}
+
+.erreur {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}

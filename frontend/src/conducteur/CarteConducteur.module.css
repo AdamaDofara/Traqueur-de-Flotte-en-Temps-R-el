@@ -1,0 +1,22 @@
+.pastille {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.point {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-active);
+}
+
+.pointInactif {
+  background: var(--color-inactive);
+}
