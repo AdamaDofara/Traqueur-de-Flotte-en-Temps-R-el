@@ -55,4 +55,17 @@ public class UtilisateurConnecte {
         }
         return utilisateur;
     }
+
+    /**
+     * Paramètre d'URL historique (gestionnaireId, utilisateurId) devenu facultatif :
+     * s'il est fourni, il doit désigner le compte connecté (403 sinon).
+     */
+    public void verifierParametre(Long valeur, User utilisateur, String nom) {
+        if (valeur != null && !valeur.equals(utilisateur.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Le paramètre « " + nom + " » doit désigner le compte connecté."
+            );
+        }
+    }
 }

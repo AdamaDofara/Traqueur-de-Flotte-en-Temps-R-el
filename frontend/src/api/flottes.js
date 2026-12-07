@@ -1,16 +1,18 @@
 import { api } from './client.js'
 
-// Voir FlotteController : /flottes (sans préfixe /api)
+// Voir FlotteController : /flottes (sans préfixe /api). Toutes les routes exigent le JWT :
+// l'utilisateur est lu dans le jeton, les anciens paramètres gestionnaireId / utilisateurId ne sont plus envoyés.
 
 // FlotteDTO : { id, nom, centreLatitude, centreLongitude, rayonMetres, gestionnaireId, gestionnairePrenom,
 //   gestionnaireNom, nombreVehicules, nombreVehiculesActifs } (zone à null si elle n'est pas définie)
 
-/** Toutes les flottes. → FlotteDTO[] */
+/** Administrateur : toutes les flottes ; gestionnaire : les siennes ; conducteur : 403. → FlotteDTO[] */
 export async function getFlottes() {
   const { data } = await api.get('/flottes')
   return data
 }
 
+/** Le gestionnaire lui-même ou l'administrateur. → FlotteDTO[] */
 export async function getFlottesGestionnaire(gestionnaireId) {
   const { data } = await api.get(`/flottes/gestionnaire/${gestionnaireId}`)
   return data
@@ -21,17 +23,17 @@ export async function getFlottesGestionnaire(gestionnaireId) {
  * → FlotteDetailDTO (zone, gestionnaire, nombreVehiculesActifs, vehicules [{ id, immatriculation, type, actif,
  *   conducteurId, conducteurPrenom, conducteurNom }])
  */
-export async function getFlotte(flotteId, utilisateurId) {
-  const { data } = await api.get(`/flottes/${flotteId}`, { params: { utilisateurId } })
+export async function getFlotte(flotteId) {
+  const { data } = await api.get(`/flottes/${flotteId}`)
   return data
 }
 
 /**
- * Crée une flotte (2 au maximum par gestionnaire). Zone facultative : les trois valeurs ou aucune.
+ * Crée une flotte pour le gestionnaire connecté (2 au maximum). Zone facultative : les trois valeurs ou aucune.
  * → FlotteDTO. Erreurs : 400 (nom, zone, 2 flottes max), 403 (pas gestionnaire), 409 (nom déjà pris).
  */
-export async function creerFlotte(gestionnaireId, { nom, centreLatitude = null, centreLongitude = null, rayonMetres = null }) {
-  const { data } = await api.post('/flottes', { nom, centreLatitude, centreLongitude, rayonMetres }, { params: { gestionnaireId } })
+export async function creerFlotte({ nom, centreLatitude = null, centreLongitude = null, rayonMetres = null }) {
+  const { data } = await api.post('/flottes', { nom, centreLatitude, centreLongitude, rayonMetres })
   return data
 }
 

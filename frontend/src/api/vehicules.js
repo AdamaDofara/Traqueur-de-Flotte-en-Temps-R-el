@@ -1,6 +1,7 @@
 import { api } from './client.js'
 
-// Voir VehiculeController : /api/vehicules
+// Voir VehiculeController : /api/vehicules (JWT). Lecture : gestionnaire de la flotte ou administrateur ;
+// création, modification, suppression, association : gestionnaire de la flotte seulement (admin : 403).
 // VehiculeResponseDTO : { id, immatriculation, type (VOITURE|CAMION|MOTO), actif, flotteId,
 //   conducteurId, conducteurPrenom, conducteurNom } (conducteur à null si le véhicule n'en a pas)
 

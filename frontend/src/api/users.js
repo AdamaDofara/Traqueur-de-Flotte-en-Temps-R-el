@@ -24,6 +24,12 @@ export async function getProfil(id) {
   return data
 }
 
+/** Administrateur. → UserDTO[] { id, nom, prenom, email, telephone, role, actif } (motDePasse toujours null) */
+export async function getUtilisateurs() {
+  const { data } = await api.get('/api/users')
+  return data
+}
+
 /** { nom, prenom, email, telephone } → UserResponseDTO */
 export async function modifierProfil(id, donnees) {
   const { data } = await api.put(`/api/users/${id}`, donnees)

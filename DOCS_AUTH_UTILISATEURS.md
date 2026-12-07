@@ -16,7 +16,7 @@ Les opérations d’authentification et de profil sont annotées avec leurs para
 - Pour les appels suivants, transmettre `Authorization: Bearer <accessToken>`.
 - Spring Security vérifie la signature, les dates de validité et l’émetteur `traqueur-flotte`. Les rôles deviennent des autorités `ROLE_GESTIONNAIRE`, `ROLE_CONDUCTEUR` ou `ROLE_ADMINISTRATEUR`.
 - La déconnexion est stateless: elle ne révoque pas un token déjà émis. Le client doit supprimer son access token; le token reste utilisable au plus jusqu’à son expiration. Un mécanisme de révocation ou des refresh tokens nécessiterait un stockage serveur supplémentaire et n’est pas inclus.
-- La configuration globale conserve `permitAll()` pour ne pas bloquer les routes métier existantes. Seuls les contrôles ajoutés par `UserController` protègent actuellement les opérations de profil et de suppression. Les contrôleurs des autres modules doivent vérifier explicitement l’identité et les autorisations nécessaires; la présence d’un JWT ne protège pas automatiquement leurs routes.
+- Toutes les routes exigent un JWT (`anyRequest().authenticated()`), sauf l’inscription, la connexion, la déconnexion, le mot de passe oublié, la réinitialisation, Swagger, la poignée de main `/ws` (JWT vérifié au CONNECT STOMP) et `/api/simulateur/**` (clé `X-Simulateur-Key`). Le rôle et la propriété des ressources sont vérifiés dans les contrôleurs avec `UtilisateurConnecte`, qui relit le compte en base : un compte désactivé reçoit 403 sans attendre l’expiration de son jeton. La matrice des accès est dans `frontend/BACKEND_TODO.md`.
 
 ### Clé de signature
 
@@ -184,9 +184,9 @@ Un token absent, inconnu ou expiré, ou un nouveau mot de passe trop court, donn
 
 ### UC08 - Supprimer son compte
 
-`DELETE /api/users/{id}` avec `Authorization: Bearer <accessToken>`. Réponse `204 No Content`; le compte et ses flottes associées sont supprimés. Le client doit ensuite supprimer le token, qui reste autrement valide jusqu’à expiration. Erreurs: `401`, `403` ou `404`.
+`DELETE /api/users/{id}` avec `Authorization: Bearer <accessToken>`, par l’utilisateur lui-même ou par un administrateur. Réponse `204 No Content`. Le client doit ensuite supprimer le token, qui reste autrement valide jusqu’à expiration (mais un compte supprimé reçoit 403 sur les routes protégées). Erreurs: `401`, `403` (autre compte, sans être administrateur) ou `404`.
 
-La suppression en cascade est définie sur la relation `User.flottes`. La suppression peut toutefois échouer si d’autres relations en base, par exemple un véhicule conducteur associé, imposent une contrainte référentielle; cette dépendance est à valider avec les responsables des entités métier concernées.
+Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés. Conducteur : son véhicule est d’abord dissocié (il reste dans sa flotte) et ses alertes passées sont conservées.
 
 ## Tester avec curl
 
@@ -205,7 +205,7 @@ Dans Swagger UI, exécuter d’abord l’opération de connexion puis copier `ac
 
 Le client transmet `Authorization: Bearer <accessToken>`.
 
-Pour récupérer l’identité dans un contrôleur Spring MVC, injecter `Authentication` comme dans `UserController`, puis lire `authentication.getName()` (le `sub`, converti en identifiant utilisateur) et les autorités avec `authentication.getAuthorities()`. Les contrôleurs métier doivent vérifier l’authentification et les rôles appropriés avant d’effectuer une opération. À ce stade, `SecurityConfig` laisse volontairement toutes les routes en `permitAll()` pour préserver les routes existantes; les modules métier ne sont donc pas protégés automatiquement. Un Bearer fourni est néanmoins vérifié par le filtre Resource Server et son contexte est disponible.
+Pour récupérer l’identité dans un contrôleur Spring MVC, injecter `@AuthenticationPrincipal Jwt jwt` et appeler `UtilisateurConnecte.exiger(jwt)` (compte actif, 401 / 403 sinon) ou `exigerRole(jwt, Role...)`. Le contrôle de propriété (flotte du gestionnaire, conducteur lui-même) reste à faire dans le contrôleur ou le service, comme dans `VehiculeService.verifierAccesFlotte`. `SecurityConfig` exige un JWT sur toute route qui n’est pas explicitement publique : une nouvelle route est donc protégée par défaut.
 
 Transmettre les tokens uniquement sur HTTPS en production et les conserver côté client avec soin. L’API désactive CSRF et n’émet pas de refresh token. Les JWT restent valides jusqu’à expiration, notamment après une déconnexion ou un changement de mot de passe.
 

@@ -12,6 +12,7 @@ import traqueur_flotte.DTO.ConducteurVehiculeDTO;
 import traqueur_flotte.DTO.CreateVehiculeDTO;
 import traqueur_flotte.DTO.UpdateVehiculeDTO;
 import traqueur_flotte.DTO.VehiculeResponseDTO;
+import traqueur_flotte.DTO.VehiculeSimuleDTO;
 import traqueur_flotte.model.Flotte;
 import traqueur_flotte.model.Role;
 import traqueur_flotte.model.User;
@@ -214,6 +215,64 @@ public class VehiculeService {
                 recueA == null ? null : recueA.toString(),
                 vehicule.getDerniereVitesseKmh()
         );
+    }
+
+    // ---------------------------------------------------------------- contrôle d'accès
+
+    /**
+     * Gestionnaire propriétaire de la flotte : lecture et modification.
+     * Administrateur : lecture seule. Autres comptes : 403. Flotte inconnue : 404.
+     */
+    @Transactional(readOnly = true)
+    public void verifierAccesFlotte(Long flotteId, User utilisateur, boolean modification) {
+        Flotte flotte = flotteRepository.findById(flotteId)
+                .orElseThrow(() -> introuvable("Flotte introuvable."));
+        verifierAcces(flotte, utilisateur, modification);
+    }
+
+    /** Même règle que verifierAccesFlotte, pour la flotte du véhicule. Véhicule inconnu : 404. */
+    @Transactional(readOnly = true)
+    public void verifierAccesVehicule(Long vehiculeId, User utilisateur, boolean modification) {
+        verifierAcces(trouverVehicule(vehiculeId).getFlotte(), utilisateur, modification);
+    }
+
+    private static void verifierAcces(Flotte flotte, User utilisateur, boolean modification) {
+        boolean proprietaire = utilisateur.getRole() == Role.GESTIONNAIRE
+                && flotte != null
+                && flotte.getGestionnaire() != null
+                && flotte.getGestionnaire().getId().equals(utilisateur.getId());
+        if (proprietaire) {
+            return;
+        }
+
+        boolean administrateur = utilisateur.getRole() == Role.ADMINISTRATEUR;
+        if (administrateur && !modification) {
+            return;
+        }
+
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                administrateur
+                        ? "L'administrateur a un accès en lecture seule."
+                        : modification
+                                ? "Seul le gestionnaire de cette flotte peut modifier ses véhicules."
+                                : "Accès à cette flotte interdit.");
+    }
+
+    // ---------------------------------------------------------------- simulateur
+
+    /** Véhicules à animer : actifs, avec un conducteur, dans une flotte qui a une zone. */
+    @Transactional(readOnly = true)
+    public List<VehiculeSimuleDTO> listerVehiculesSimules() {
+        return vehiculeRepository.findVehiculesSimulables()
+                .stream()
+                .map(vehicule -> new VehiculeSimuleDTO(
+                        vehicule.getId(),
+                        vehicule.getFlotte().getId(),
+                        vehicule.getFlotte().getCentreLatitude(),
+                        vehicule.getFlotte().getCentreLongitude(),
+                        vehicule.getFlotte().getRayonMetres()
+                ))
+                .toList();
     }
 
     private Vehicule trouverVehicule(Long id) {

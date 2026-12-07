@@ -38,13 +38,41 @@ Le détail des routes (méthode, URL, rôle, corps, réponse, erreurs) est dans 
 | Suppressions (option A) | Supprimer un véhicule supprime ses alertes. Supprimer une flotte supprime ses véhicules et leurs alertes ; les conducteurs sont dissociés, leurs comptes conservés. Supprimer un compte gestionnaire supprime aussi les alertes de ses flottes ; supprimer un compte conducteur le dissocie de son véhicule. Front : `ConfirmDialog`, `SuppressionFlotteDialog`, `SuppressionVehiculeDialog` (nombre de véhicules, d'alertes, conducteurs dissociés), prêts pour les écrans gestionnaire. |
 | Véhicules (front) | `creerVehicule`, `modifierVehicule`, `supprimerVehicule`, `associerConducteur`, `dissocierConducteur` dans `api/vehicules.js` (routes existantes). |
 | Alertes | `GET /api/vehicules/{id}/alertes` (gestionnaire de la flotte ou admin) et `GET /api/alertes` (admin), de la plus récente à la plus ancienne. Front : `getAlertesVehicule`, `getToutesAlertes`. |
-| Comptes | `GET /api/users/conducteurs?email=` (gestionnaire ou admin) → conducteur et son véhicule éventuel ; 404 « Aucun compte conducteur avec cette adresse e-mail. ». `PATCH /api/users/{id}/actif` `{ actif }` (admin, jamais son propre compte). Front : `rechercherConducteur`, `changerEtatCompte`. |
+| Comptes | `GET /api/users/conducteurs?email=` (gestionnaire ou admin) → conducteur et son véhicule éventuel ; 404 « Aucun compte conducteur avec cette adresse e-mail. ». `PATCH /api/users/{id}/actif` `{ actif }` (admin, jamais son propre compte) ; désactiver un conducteur passe son véhicule à `actif = false` sans le dissocier (plus suivi ni simulé), le réactiver le repasse à `true`. Front : `rechercherConducteur`, `changerEtatCompte`, `getUtilisateurs`. |
+| Sécurité (⑧) | Toutes les routes exigent un JWT, sauf inscription, connexion, déconnexion, mot de passe oublié / réinitialisation, Swagger, `/ws` (JWT au CONNECT STOMP) et `/api/simulateur/**` (clé). Rôle et propriété vérifiés sur le compte relu en base : un compte désactivé perd l'accès sans attendre l'expiration du jeton. Administrateur en lecture seule sur les flottes et les véhicules. Le simulateur lit ses véhicules sur `GET /api/simulateur/vehicules`. Matrice des accès ci-dessous. |
 
-## Routes ajoutées ou modifiées (commits ① à ⑦)
+## Routes ajoutées ou modifiées (commits ① à ⑧)
 
 Toutes les erreurs ont le même corps : `{ "erreur": "message lisible" }`. Exception : un 401 renvoyé par
 Spring Security (jeton absent ou expiré sur une route protégée) n'a pas de corps.
 « JWT » = en-tête `Authorization: Bearer <accessToken>` ; l'utilisateur est lu dans le jeton, pas dans l'URL.
+Sur une route protégée : 401 sans jeton ou jeton expiré ; 403 si le rôle ou la propriété ne convient pas,
+si le compte est désactivé (« Compte inaccessible. ») ou si un ancien paramètre `…Id` désigne un autre compte.
+
+### Accès à toutes les routes (après ⑧)
+
+« Propriétaire » = gestionnaire de la flotte concernée. Un conducteur reçoit 403 partout ailleurs que sur ses propres routes.
+
+| Méthode | URL | Accès |
+|---|---|---|
+| POST | `/api/users/inscription`, `/connexion`, `/deconnexion`, `/mot-de-passe-oublie`, `/reinitialiser-mot-de-passe` | public |
+| GET | `/api/users` | administrateur → `UserDTO[]` `{ id, nom, prenom, email, telephone, role, actif }` |
+| GET, PUT | `/api/users/{id}`, PUT `/api/users/{id}/mot-de-passe` | soi-même |
+| DELETE | `/api/users/{id}` | soi-même ou administrateur |
+| GET | `/api/users/conducteurs?email=` | gestionnaire, administrateur |
+| PATCH | `/api/users/{id}/actif` | administrateur, pas sur son propre compte |
+| GET | `/flottes` | administrateur (toutes), gestionnaire (les siennes) |
+| GET | `/flottes/gestionnaire/{id}` | le gestionnaire lui-même, administrateur |
+| GET | `/flottes/{id}` (`?utilisateurId=` facultatif) | propriétaire, administrateur |
+| POST | `/flottes` (`?gestionnaireId=` facultatif) | gestionnaire (flotte créée pour lui) |
+| PUT, DELETE | `/flottes/{id}` | propriétaire |
+| GET | `/api/flottes/{id}/positions`, `/api/flottes/{id}/alertes` | propriétaire, administrateur |
+| GET | `/api/vehicules/flotte/{flotteId}`, `/api/vehicules/{id}`, `/api/vehicules/{id}/alertes` | propriétaire, administrateur |
+| POST, PUT, DELETE | `/api/vehicules`, `/api/vehicules/{id}`, `/api/vehicules/{id}/conducteur` | propriétaire (administrateur : 403 « L'administrateur a un accès en lecture seule. ») |
+| GET | `/api/vehicules/conducteur/{id}`, `/api/conducteurs/{id}/alertes` | le conducteur lui-même |
+| GET | `/api/alertes` | administrateur |
+| GET, POST | `/api/simulateur/vehicules`, `/api/simulateur/positions` | en-tête `X-Simulateur-Key` (pas de JWT) |
+| STOMP | `/ws` | JWT dans l'en-tête `Authorization` du CONNECT |
 
 ### Nouvelles routes
 
@@ -57,17 +85,21 @@ Spring Security (jeton absent ou expiré sur une route protégée) n'a pas de co
 | GET | `/api/users/conducteurs?email=` | GESTIONNAIRE, ADMINISTRATEUR | — (e-mail exact, casse ignorée) | 200 `{ id, prenom, nom, email, telephone, actif, vehiculeId, immatriculation }` (véhicule à `null` s'il n'y en a pas) | 400 e-mail vide ; 401 ; 403 ; 404 « Aucun compte conducteur avec cette adresse e-mail. » (aussi si le compte a un autre rôle) |
 | PATCH | `/api/users/{id}/actif` | ADMINISTRATEUR, jamais sur son propre compte | `{ "actif": true \| false }` | 200 `UserResponseDTO` | 400 `actif` absent ; 401 ; 403 (pas admin, ou son propre compte) ; 404 |
 
-### Routes existantes dont le comportement change (accès inchangé jusqu'à ⑧)
+### Routes existantes dont le comportement change
 
 | Méthode | URL | Changement |
 |---|---|---|
-| POST | `/flottes?gestionnaireId=` | 400 si la zone est incomplète, hors bornes ou de rayon ≤ 0 (avant : acceptée). Réponse `FlotteDTO` enrichie. |
+| POST | `/flottes` | Le gestionnaire vient du JWT ; `gestionnaireId` facultatif (403 s'il désigne un autre compte). 400 si la zone est incomplète, hors bornes ou de rayon ≤ 0 (avant : acceptée). Réponse `FlotteDTO` enrichie. |
+| GET | `/flottes`, `/flottes/{id}` | `GET /flottes` : les siennes pour un gestionnaire, toutes pour l'administrateur. `utilisateurId` facultatif (403 s'il désigne un autre compte). |
+| GET | `/api/vehicules/flotte/{flotteId}` | 404 si la flotte n'existe pas (avant : liste vide). |
+| GET | `/api/users` | Administrateur seulement ; champ `actif` ajouté. |
 | POST, PUT | `/api/vehicules`, `/api/vehicules/{id}` | 400 champ manquant, 404 flotte / véhicule, 409 immatriculation déjà utilisée (avant : 500). |
 | DELETE | `/api/vehicules/{id}` | Supprime aussi les alertes du véhicule (avant : 500 si le véhicule avait des alertes). Le compte du conducteur est conservé. |
 | PUT | `/api/vehicules/{id}/conducteur` | 409 « Ce véhicule a déjà un conducteur. Dissociez-le d'abord. » (avant : l'ancien conducteur était remplacé sans prévenir) ; 409 conducteur déjà associé ailleurs ; 400 pas un conducteur ; 404. |
-| DELETE | `/api/users/{id}` | Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés (avant : erreur s'il y avait des alertes). Conducteur : dissocié de son véhicule d'abord. |
+| DELETE | `/api/users/{id}` | Soi-même ou administrateur (403 sinon). Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés (avant : erreur s'il y avait des alertes). Conducteur : dissocié de son véhicule d'abord. |
 | GET | `/api/conducteurs/{id}/alertes`, `/api/flottes/{id}/alertes` | Dates en `Instant` avec `Z` ; champs ajoutés (voir ci-dessous). |
-| POST | `/api/simulateur/positions` | Champ facultatif `vitesseKmh` dans chaque point. |
+| POST | `/api/simulateur/positions` | Champ facultatif `vitesseKmh` dans chaque point. Position refusée (« Ce véhicule n'est pas actif. ») pour un véhicule inactif. |
+| GET | `/api/simulateur/vehicules` (nouvelle, clé) | `[{ vehiculeId, flotteId, centreLatitude, centreLongitude, rayonMetres }]` : véhicules actifs, avec un conducteur, dans une flotte qui a une zone. Remplace la lecture de `GET /flottes` et `GET /api/vehicules/flotte/{id}` par le simulateur. |
 | STOMP | `/app/positions` | Champ facultatif `vitesseKmh`. |
 
 ### Champs ajoutés aux réponses (aucun retiré)
@@ -80,6 +112,7 @@ Spring Security (jeton absent ou expiré sur une route protégée) n'a pas de co
 | `AlerteResponseDTO` | `immatriculation`, `flotteId`, `flotteNom`, `conducteurId`, `conducteurPrenom`, `conducteurNom` (conducteur au moment de la sortie), `gestionnaireId`, `gestionnairePrenom`, `gestionnaireNom` ; `horodatageSortie` / `horodatageEntree` au format `"2026-03-14T09:26:53Z"` |
 | `PositionGpsMessage` (STOMP, `GET /api/flottes/{id}/positions`) | `vitesseKmh` (km/h, `null` si inconnue) |
 | `ConducteurVehiculeDTO` (`GET /api/vehicules/conducteur/{id}`) | `derniereVitesseKmh` |
+| `UserDTO` (`GET /api/users`) | `actif` |
 
 Base de données : une colonne nullable `vehicule.derniere_vitesse_kmh`, créée par `ddl-auto=update`.
 
@@ -92,22 +125,6 @@ Base de données : une colonne nullable `vehicule.derniere_vitesse_kmh`, créée
 
 ## Reste à faire
 
-### ⑧ Sécurité des routes existantes (validée, en attente : les collègues doivent être prévenus)
-
-Aujourd'hui `anyRequest().permitAll()` : les routes existantes répondent sans jeton. Seules les routes ajoutées
-ci-dessus et les routes conducteur exigent un JWT.
-
-- Toutes les routes `/api/**` et `/flottes/**` authentifiées, sauf inscription, connexion, mot de passe oublié,
-  réinitialisation, Swagger et `/api/simulateur/**` (clé `X-Simulateur-Key`).
-- `GET /api/users` réservé à l'administrateur : il expose aujourd'hui l'e-mail et le téléphone de tous les comptes.
-- Le simulateur lit ses véhicules sur `/api/simulateur/vehicules` (clé) au lieu de `GET /flottes` et `GET /api/vehicules/flotte/{id}`.
-- `gestionnaireId` (`POST /flottes`) et `utilisateurId` (`GET /flottes/{id}`) deviennent facultatifs : l'utilisateur vient du JWT, 403 s'ils diffèrent.
-- Routes véhicules (créer, modifier, supprimer, associer, dissocier) : gestionnaire propriétaire de la flotte ;
-  l'administrateur est en lecture seule (403). Lectures : propriétaire ou administrateur.
-- Un seul contrôle d'accès (`UtilisateurConnecte`) : un compte désactivé perd l'accès sans attendre l'expiration du jeton (15 min).
-
-### Plus tard
-
 - Historique des positions (tracé après rechargement de la page).
 - `setAllowedOrigins` sur `/ws` pour un déploiement sans proxy.
-- Désactiver un conducteur ne dissocie pas son véhicule : le simulateur continue de l'animer. À décider.
+- Pas de jeton de rafraîchissement : la session expire au bout de 15 min (le front renvoie vers `/connexion`).

@@ -25,12 +25,19 @@ import traqueur_flotte.DTO.ConducteurVehiculeDTO;
 import traqueur_flotte.DTO.CreateVehiculeDTO;
 import traqueur_flotte.DTO.UpdateVehiculeDTO;
 import traqueur_flotte.DTO.VehiculeResponseDTO;
+import traqueur_flotte.model.User;
 import traqueur_flotte.security.UtilisateurConnecte;
 import traqueur_flotte.services.AlerteService;
 import traqueur_flotte.services.VehiculeService;
 
+/**
+ * Véhicules d'une flotte. Lecture : gestionnaire de la flotte ou administrateur.
+ * Création, modification, suppression, association : gestionnaire de la flotte seulement
+ * (l'administrateur est en lecture seule). L'utilisateur est lu dans le JWT.
+ */
 @RestController
 @RequestMapping("/api/vehicules")
+@SecurityRequirement(name = "bearerAuth")
 public class VehiculeController {
 
     private final VehiculeService vehiculeService;
@@ -48,72 +55,68 @@ public class VehiculeController {
 
     // UC14 - Ajouter un véhicule
     @PostMapping
+    @Operation(summary = "Ajouter un véhicule à une flotte (gestionnaire de la flotte)")
     public ResponseEntity<VehiculeResponseDTO> creerVehicule(
-            @RequestBody CreateVehiculeDTO dto) {
+            @RequestBody CreateVehiculeDTO dto,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        VehiculeResponseDTO vehicule =
-                vehiculeService.creerVehicule(dto);
+        User utilisateur = utilisateurConnecte.exiger(jwt);
+        // Sans flotteId, le service renvoie un 400 lisible.
+        if (dto != null && dto.getFlotteId() != null) {
+            vehiculeService.verifierAccesFlotte(dto.getFlotteId(), utilisateur, true);
+        }
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(vehicule);
+                .body(vehiculeService.creerVehicule(dto));
     }
 
     // UC15 - Lister les véhicules d'une flotte
     @GetMapping("/flotte/{flotteId}")
-    public ResponseEntity<List<VehiculeResponseDTO>>
-            getVehiculesParFlotte(
-                    @PathVariable Long flotteId) {
+    @Operation(summary = "Lister les véhicules d'une flotte (gestionnaire de la flotte ou administrateur)")
+    public ResponseEntity<List<VehiculeResponseDTO>> getVehiculesParFlotte(
+            @PathVariable Long flotteId,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        List<VehiculeResponseDTO> vehicules =
-                vehiculeService.getVehiculesParFlotte(flotteId);
+        vehiculeService.verifierAccesFlotte(flotteId, utilisateurConnecte.exiger(jwt), false);
 
-        return ResponseEntity.ok(vehicules);
+        return ResponseEntity.ok(vehiculeService.getVehiculesParFlotte(flotteId));
     }
 
     // Le conducteur connecté consulte son véhicule et la zone de sa flotte
     @GetMapping("/conducteur/{conducteurId}")
     @Operation(summary = "Consulter le véhicule du conducteur connecté")
-    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<ConducteurVehiculeDTO> getVehiculeDuConducteur(
             @PathVariable Long conducteurId,
             @AuthenticationPrincipal Jwt jwt) {
 
-        verifierConducteurConnecte(conducteurId, jwt);
+        User utilisateur = utilisateurConnecte.exiger(jwt);
+        if (!utilisateur.getId().equals(conducteurId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Accès réservé au conducteur concerné."
+            );
+        }
 
         return ResponseEntity.ok(
                 vehiculeService.getVehiculeDuConducteur(conducteurId)
         );
     }
 
-    private void verifierConducteurConnecte(Long conducteurId, Jwt jwt) {
-        if (jwt == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED, "Authentification requise."
-            );
-        }
-        if (!String.valueOf(conducteurId).equals(jwt.getSubject())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Accès réservé au conducteur concerné."
-            );
-        }
-    }
-
     // UC16 - Consulter le détail d'un véhicule
     @GetMapping("/{id}")
-    public ResponseEntity<VehiculeResponseDTO>
-            getVehicule(@PathVariable Long id) {
+    @Operation(summary = "Consulter un véhicule (gestionnaire de la flotte ou administrateur)")
+    public ResponseEntity<VehiculeResponseDTO> getVehicule(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        VehiculeResponseDTO vehicule =
-                vehiculeService.getVehicule(id);
+        vehiculeService.verifierAccesVehicule(id, utilisateurConnecte.exiger(jwt), false);
 
-        return ResponseEntity.ok(vehicule);
+        return ResponseEntity.ok(vehiculeService.getVehicule(id));
     }
 
     // Alertes d'un véhicule, de la plus récente à la plus ancienne
     @GetMapping("/{id}/alertes")
     @Operation(summary = "Consulter les alertes d'un véhicule (gestionnaire de sa flotte ou administrateur)")
-    @SecurityRequirement(name = "bearerAuth")
     public List<AlerteResponseDTO> listerAlertes(
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt) {
@@ -123,22 +126,25 @@ public class VehiculeController {
 
     // UC17 - Modifier un véhicule
     @PutMapping("/{id}")
-    public ResponseEntity<VehiculeResponseDTO>
-            modifierVehicule(
-                    @PathVariable Long id,
-                    @RequestBody UpdateVehiculeDTO dto) {
+    @Operation(summary = "Modifier un véhicule (gestionnaire de la flotte)")
+    public ResponseEntity<VehiculeResponseDTO> modifierVehicule(
+            @PathVariable Long id,
+            @RequestBody UpdateVehiculeDTO dto,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        VehiculeResponseDTO vehicule =
-                vehiculeService.modifierVehicule(id, dto);
+        vehiculeService.verifierAccesVehicule(id, utilisateurConnecte.exiger(jwt), true);
 
-        return ResponseEntity.ok(vehicule);
+        return ResponseEntity.ok(vehiculeService.modifierVehicule(id, dto));
     }
 
-    // UC18 - Supprimer un véhicule
+    // UC18 - Supprimer un véhicule et ses alertes
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void>
-            supprimerVehicule(@PathVariable Long id) {
+    @Operation(summary = "Supprimer un véhicule et ses alertes (gestionnaire de la flotte)")
+    public ResponseEntity<Void> supprimerVehicule(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
 
+        vehiculeService.verifierAccesVehicule(id, utilisateurConnecte.exiger(jwt), true);
         vehiculeService.supprimerVehicule(id);
 
         return ResponseEntity.noContent().build();
@@ -146,29 +152,28 @@ public class VehiculeController {
 
     // UC19 - Associer un conducteur
     @PutMapping("/{id}/conducteur")
-    public ResponseEntity<VehiculeResponseDTO>
-            associerConducteur(
-                    @PathVariable Long id,
-                    @RequestBody AssocierConducteurDTO dto) {
+    @Operation(summary = "Associer un conducteur au véhicule (gestionnaire de la flotte)")
+    public ResponseEntity<VehiculeResponseDTO> associerConducteur(
+            @PathVariable Long id,
+            @RequestBody AssocierConducteurDTO dto,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        VehiculeResponseDTO vehicule =
-                vehiculeService.associerConducteur(
-                        id,
-                        dto.getConducteurId()
-                );
+        vehiculeService.verifierAccesVehicule(id, utilisateurConnecte.exiger(jwt), true);
 
-        return ResponseEntity.ok(vehicule);
+        return ResponseEntity.ok(
+                vehiculeService.associerConducteur(id, dto == null ? null : dto.getConducteurId())
+        );
     }
 
     // UC20 - Dissocier un conducteur
     @DeleteMapping("/{id}/conducteur")
-    public ResponseEntity<VehiculeResponseDTO>
-            dissocierConducteur(
-                    @PathVariable Long id) {
+    @Operation(summary = "Dissocier le conducteur du véhicule (gestionnaire de la flotte)")
+    public ResponseEntity<VehiculeResponseDTO> dissocierConducteur(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
 
-        VehiculeResponseDTO vehicule =
-                vehiculeService.dissocierConducteur(id);
+        vehiculeService.verifierAccesVehicule(id, utilisateurConnecte.exiger(jwt), true);
 
-        return ResponseEntity.ok(vehicule);
+        return ResponseEntity.ok(vehiculeService.dissocierConducteur(id));
     }
 }

@@ -3,6 +3,7 @@ package traqueur_flotte;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -89,6 +90,7 @@ class GestionIntegrationTest {
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
     private User gestionnaire;
+    private String jetonGestion;
     private User conducteur;
     private Flotte flotte;
     private Vehicule vehicule;
@@ -96,6 +98,7 @@ class GestionIntegrationTest {
     @BeforeEach
     void preparerDonnees() {
         gestionnaire = creerCompte(Role.GESTIONNAIRE);
+        jetonGestion = creerJeton(gestionnaire);
         conducteur = creerCompte(Role.CONDUCTEUR);
         flotte = creerFlotte(gestionnaire, "Flotte gestion " + UUID.randomUUID());
         vehicule = creerVehicule(flotte, conducteur);
@@ -105,54 +108,54 @@ class GestionIntegrationTest {
 
     @Test
     void vehiculeIntrouvableRenvoie404Lisible() throws Exception {
-        HttpResponse<String> reponse = appeler("GET", "/api/vehicules/" + ID_INEXISTANT, null, null);
+        HttpResponse<String> reponse = appeler("GET", "/api/vehicules/" + ID_INEXISTANT, jetonGestion, null);
 
         assertEquals(404, reponse.statusCode());
         assertErreur(reponse, "Véhicule introuvable.");
 
-        assertEquals(404, appeler("PUT", "/api/vehicules/" + ID_INEXISTANT, null,
+        assertEquals(404, appeler("PUT", "/api/vehicules/" + ID_INEXISTANT, jetonGestion,
                 "{\"immatriculation\":\"XX-001-XX\",\"type\":\"VOITURE\"}").statusCode());
-        assertEquals(404, appeler("DELETE", "/api/vehicules/" + ID_INEXISTANT, null, null).statusCode());
-        assertEquals(404, appeler("DELETE", "/api/vehicules/" + ID_INEXISTANT + "/conducteur", null, null)
+        assertEquals(404, appeler("DELETE", "/api/vehicules/" + ID_INEXISTANT, jetonGestion, null).statusCode());
+        assertEquals(404, appeler("DELETE", "/api/vehicules/" + ID_INEXISTANT + "/conducteur", jetonGestion, null)
                 .statusCode());
     }
 
     @Test
     void creationDeVehiculeValideLesChamps() throws Exception {
-        HttpResponse<String> sansImmatriculation = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> sansImmatriculation = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\"  \",\"type\":\"VOITURE\",\"flotteId\":" + flotte.getId() + "}");
         assertEquals(400, sansImmatriculation.statusCode());
         assertErreur(sansImmatriculation, "L'immatriculation est obligatoire.");
 
-        HttpResponse<String> sansType = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> sansType = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\"" + immatriculation() + "\",\"flotteId\":" + flotte.getId() + "}");
         assertEquals(400, sansType.statusCode());
         assertErreur(sansType, "Le type du véhicule est obligatoire (VOITURE, CAMION ou MOTO).");
 
-        HttpResponse<String> sansFlotte = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> sansFlotte = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\"" + immatriculation() + "\",\"type\":\"MOTO\"}");
         assertEquals(400, sansFlotte.statusCode());
         assertErreur(sansFlotte, "La flotte du véhicule est obligatoire.");
 
-        HttpResponse<String> flotteInconnue = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> flotteInconnue = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\"" + immatriculation() + "\",\"type\":\"MOTO\",\"flotteId\":"
                         + ID_INEXISTANT + "}");
         assertEquals(404, flotteInconnue.statusCode());
         assertErreur(flotteInconnue, "Flotte introuvable.");
 
-        HttpResponse<String> doublon = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> doublon = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\"" + vehicule.getImmatriculation() + "\",\"type\":\"MOTO\",\"flotteId\":"
                         + flotte.getId() + "}");
         assertEquals(409, doublon.statusCode());
         assertErreur(doublon, "Cette immatriculation est déjà utilisée.");
 
-        HttpResponse<String> typeInconnu = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> typeInconnu = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\"" + immatriculation() + "\",\"type\":\"AVION\",\"flotteId\":"
                         + flotte.getId() + "}");
         assertEquals(400, typeInconnu.statusCode());
         assertErreur(typeInconnu, "Corps de requête invalide ou mal formé.");
 
-        HttpResponse<String> cree = appeler("POST", "/api/vehicules", null,
+        HttpResponse<String> cree = appeler("POST", "/api/vehicules", jetonGestion,
                 "{\"immatriculation\":\" " + immatriculation() + " \",\"type\":\"MOTO\",\"flotteId\":"
                         + flotte.getId() + "}");
         assertEquals(201, cree.statusCode());
@@ -162,12 +165,12 @@ class GestionIntegrationTest {
     void modificationRefuseUneImmatriculationDejaPrise() throws Exception {
         Vehicule autre = creerVehicule(flotte, null);
 
-        HttpResponse<String> doublon = appeler("PUT", "/api/vehicules/" + autre.getId(), null,
+        HttpResponse<String> doublon = appeler("PUT", "/api/vehicules/" + autre.getId(), jetonGestion,
                 "{\"immatriculation\":\"" + vehicule.getImmatriculation() + "\",\"type\":\"CAMION\"}");
         assertEquals(409, doublon.statusCode());
         assertErreur(doublon, "Cette immatriculation est déjà utilisée.");
 
-        HttpResponse<String> memeImmatriculation = appeler("PUT", "/api/vehicules/" + autre.getId(), null,
+        HttpResponse<String> memeImmatriculation = appeler("PUT", "/api/vehicules/" + autre.getId(), jetonGestion,
                 "{\"immatriculation\":\"" + autre.getImmatriculation() + "\",\"type\":\"CAMION\"}");
         assertEquals(200, memeImmatriculation.statusCode());
     }
@@ -177,20 +180,20 @@ class GestionIntegrationTest {
         Vehicule libre = creerVehicule(flotte, null);
         String route = "/api/vehicules/" + libre.getId() + "/conducteur";
 
-        HttpResponse<String> sansConducteur = appeler("PUT", route, null, "{}");
+        HttpResponse<String> sansConducteur = appeler("PUT", route, jetonGestion, "{}");
         assertEquals(400, sansConducteur.statusCode());
         assertErreur(sansConducteur, "Le conducteur à associer est obligatoire.");
 
-        HttpResponse<String> inconnu = appeler("PUT", route, null, "{\"conducteurId\":" + ID_INEXISTANT + "}");
+        HttpResponse<String> inconnu = appeler("PUT", route, jetonGestion, "{\"conducteurId\":" + ID_INEXISTANT + "}");
         assertEquals(404, inconnu.statusCode());
         assertErreur(inconnu, "Utilisateur introuvable.");
 
-        HttpResponse<String> pasConducteur = appeler("PUT", route, null,
+        HttpResponse<String> pasConducteur = appeler("PUT", route, jetonGestion,
                 "{\"conducteurId\":" + gestionnaire.getId() + "}");
         assertEquals(400, pasConducteur.statusCode());
         assertErreur(pasConducteur, "Cet utilisateur n'est pas un conducteur.");
 
-        HttpResponse<String> dejaAssocie = appeler("PUT", route, null,
+        HttpResponse<String> dejaAssocie = appeler("PUT", route, jetonGestion,
                 "{\"conducteurId\":" + conducteur.getId() + "}");
         assertEquals(409, dejaAssocie.statusCode());
         assertErreur(dejaAssocie, "Ce conducteur est déjà associé au véhicule "
@@ -198,42 +201,38 @@ class GestionIntegrationTest {
 
         User nouveau = creerCompte(Role.CONDUCTEUR);
         HttpResponse<String> vehiculeOccupe = appeler("PUT", "/api/vehicules/" + vehicule.getId() + "/conducteur",
-                null, "{\"conducteurId\":" + nouveau.getId() + "}");
+                jetonGestion, "{\"conducteurId\":" + nouveau.getId() + "}");
         assertEquals(409, vehiculeOccupe.statusCode());
         assertErreur(vehiculeOccupe, "Ce véhicule a déjà un conducteur. Dissociez-le d'abord.");
         // Le conducteur en place n'a pas été remplacé.
         assertEquals(vehicule.getId(),
                 vehiculeRepository.findByConducteurId(conducteur.getId()).orElseThrow().getId());
 
-        HttpResponse<String> associe = appeler("PUT", route, null, "{\"conducteurId\":" + nouveau.getId() + "}");
+        HttpResponse<String> associe = appeler("PUT", route, jetonGestion, "{\"conducteurId\":" + nouveau.getId() + "}");
         assertEquals(200, associe.statusCode());
         assertTrue(associe.body().contains("\"conducteurId\":" + nouveau.getId()));
     }
 
     @Test
     void parametresEtCorpsInvalidesRenvoient400Lisible() throws Exception {
-        HttpResponse<String> identifiant = appeler("GET", "/api/vehicules/abc", null, null);
+        HttpResponse<String> identifiant = appeler("GET", "/api/vehicules/abc", jetonGestion, null);
         assertEquals(400, identifiant.statusCode());
         assertErreur(identifiant, "Paramètre « id » invalide.");
 
-        HttpResponse<String> corps = appeler("POST", "/api/vehicules", null, "{pas du json");
+        HttpResponse<String> corps = appeler("POST", "/api/vehicules", jetonGestion, "{pas du json");
         assertEquals(400, corps.statusCode());
         assertErreur(corps, "Corps de requête invalide ou mal formé.");
-
-        HttpResponse<String> parametre = appeler("POST", "/flottes", null, "{\"nom\":\"Sans gestionnaire\"}");
-        assertEquals(400, parametre.statusCode());
-        assertErreur(parametre, "Paramètre « gestionnaireId » obligatoire.");
     }
 
     @Test
     void erreursDesFlottesOntUnMessageLisible() throws Exception {
-        HttpResponse<String> doublon = appeler("POST", "/flottes?gestionnaireId=" + gestionnaire.getId(), null,
+        HttpResponse<String> doublon = appeler("POST", "/flottes?gestionnaireId=" + gestionnaire.getId(), jetonGestion,
                 "{\"nom\":\"" + flotte.getNom() + "\"}");
         assertEquals(409, doublon.statusCode());
         assertErreur(doublon, "Une flotte avec ce nom existe déjà");
 
         HttpResponse<String> introuvable = appeler("GET",
-                "/flottes/" + ID_INEXISTANT + "?utilisateurId=" + gestionnaire.getId(), null, null);
+                "/flottes/" + ID_INEXISTANT + "?utilisateurId=" + gestionnaire.getId(), jetonGestion, null);
         assertEquals(404, introuvable.statusCode());
         assertErreur(introuvable, "Flotte introuvable");
     }
@@ -332,14 +331,14 @@ class GestionIntegrationTest {
     void flottesIndiquentGestionnaireEtCompteurs() throws Exception {
         creerVehicule(flotte, null);
 
-        String flottes = appeler("GET", "/flottes/gestionnaire/" + gestionnaire.getId(), null, null).body();
+        String flottes = appeler("GET", "/flottes/gestionnaire/" + gestionnaire.getId(), jetonGestion, null).body();
         assertTrue(flottes.contains("\"gestionnairePrenom\":\"Camille\""), flottes);
         assertTrue(flottes.contains("\"gestionnaireNom\":\"Martin\""), flottes);
         assertTrue(flottes.contains("\"nombreVehicules\":2"), flottes);
         assertTrue(flottes.contains("\"nombreVehiculesActifs\":1"), flottes);
 
         String detail = appeler("GET", "/flottes/" + flotte.getId() + "?utilisateurId=" + gestionnaire.getId(),
-                null, null).body();
+                jetonGestion, null).body();
         assertTrue(detail.contains("\"gestionnaireNom\":\"Martin\""), detail);
         assertTrue(detail.contains("\"conducteurId\":" + conducteur.getId()), detail);
         assertTrue(detail.contains("\"conducteurPrenom\":\"Thomas\""), detail);
@@ -348,11 +347,11 @@ class GestionIntegrationTest {
 
     @Test
     void vehiculesIndiquentLeNomDuConducteur() throws Exception {
-        String vehicules = appeler("GET", "/api/vehicules/flotte/" + flotte.getId(), null, null).body();
+        String vehicules = appeler("GET", "/api/vehicules/flotte/" + flotte.getId(), jetonGestion, null).body();
         assertTrue(vehicules.contains("\"conducteurPrenom\":\"Thomas\""), vehicules);
         assertTrue(vehicules.contains("\"conducteurNom\":\"Leroy\""), vehicules);
 
-        String detail = appeler("GET", "/api/vehicules/" + vehicule.getId(), null, null).body();
+        String detail = appeler("GET", "/api/vehicules/" + vehicule.getId(), jetonGestion, null).body();
         assertTrue(detail.contains("\"conducteurNom\":\"Leroy\""), detail);
     }
 
@@ -444,7 +443,7 @@ class GestionIntegrationTest {
     @Test
     void creationDeFlotteValideAussiLaZone() throws Exception {
         User nouveau = creerCompte(Role.GESTIONNAIRE);
-        HttpResponse<String> reponse = appeler("POST", "/flottes?gestionnaireId=" + nouveau.getId(), null,
+        HttpResponse<String> reponse = appeler("POST", "/flottes?gestionnaireId=" + nouveau.getId(), creerJeton(nouveau),
                 "{\"nom\":\"Zone vide\",\"centreLatitude\":49.4,\"centreLongitude\":2.8,\"rayonMetres\":-5}");
         assertEquals(400, reponse.statusCode());
         assertErreur(reponse, "Le rayon de la zone doit être supérieur à 0 mètre");
@@ -478,7 +477,7 @@ class GestionIntegrationTest {
         // Le conducteur peut être associé à un véhicule d'une autre flotte.
         Flotte nouvelle = creerFlotte(gestionnaire, "Nouvelle " + UUID.randomUUID());
         Vehicule suivant = creerVehicule(nouvelle, null);
-        assertEquals(200, appeler("PUT", "/api/vehicules/" + suivant.getId() + "/conducteur", null,
+        assertEquals(200, appeler("PUT", "/api/vehicules/" + suivant.getId() + "/conducteur", jetonGestion,
                 "{\"conducteurId\":" + conducteur.getId() + "}").statusCode());
     }
 
@@ -486,7 +485,7 @@ class GestionIntegrationTest {
     void suppressionDunVehiculeAvecAlertes() throws Exception {
         Long alerteId = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 5, 2, 8, 0), null).getId();
 
-        HttpResponse<String> reponse = appeler("DELETE", "/api/vehicules/" + vehicule.getId(), null, null);
+        HttpResponse<String> reponse = appeler("DELETE", "/api/vehicules/" + vehicule.getId(), jetonGestion, null);
         assertEquals(204, reponse.statusCode(), reponse.body());
 
         assertFalse(vehiculeRepository.existsById(vehicule.getId()));
@@ -657,7 +656,224 @@ class GestionIntegrationTest {
         assertTrue(userRepository.findById(conducteur.getId()).orElseThrow().isActif());
     }
 
+    // ---------------------------------------------------------------- ⑧ sécurité des routes existantes
+
+    /** Codes attendus, dans l'ordre : anonyme, conducteur, autre gestionnaire, administrateur, propriétaire. */
+    private record Attendus(int anonyme, int conducteur, int autreGestionnaire, int administrateur, int proprietaire) {
+    }
+
+    private void verifierMatrice(String methode, String route, String corps, Attendus attendus,
+            String jetonConducteur, String jetonAutre, String jetonAdmin) throws Exception {
+        // Le propriétaire passe en dernier : sa requête peut modifier les données.
+        String[] jetons = {null, jetonConducteur, jetonAutre, jetonAdmin, jetonGestion};
+        int[] codes = {attendus.anonyme(), attendus.conducteur(), attendus.autreGestionnaire(),
+                attendus.administrateur(), attendus.proprietaire()};
+        String[] roles = {"anonyme", "conducteur", "autre gestionnaire", "administrateur", "propriétaire"};
+        for (int i = 0; i < jetons.length; i++) {
+            HttpResponse<String> reponse = appeler(methode, route, jetons[i], corps);
+            assertEquals(codes[i], reponse.statusCode(),
+                    methode + " " + route + " (" + roles[i] + ") : " + reponse.body());
+        }
+    }
+
+    @Test
+    void matriceDesAcces() throws Exception {
+        String jetonConducteur = creerJeton(conducteur);
+        String jetonAutre = creerJeton(creerCompte(Role.GESTIONNAIRE));
+        String jetonAdmin = creerJeton(creerCompte(Role.ADMINISTRATEUR));
+        Vehicule libre = creerVehicule(flotte, null);
+        User nouveauConducteur = creerCompte(Role.CONDUCTEUR);
+        String f = "/flottes/" + flotte.getId();
+        String v = "/api/vehicules/" + vehicule.getId();
+        String l = "/api/vehicules/" + libre.getId();
+        String c = conducteur.getId().toString();
+
+        Attendus lecture = new Attendus(401, 403, 403, 200, 200);
+        Attendus modification = new Attendus(401, 403, 403, 403, 200);
+        Attendus conducteurSeul = new Attendus(401, 200, 403, 403, 403);
+
+        Object[][] matrice = {
+            {"GET", "/flottes", null, new Attendus(401, 403, 200, 200, 200)},
+            {"GET", "/flottes/gestionnaire/" + gestionnaire.getId(), null, lecture},
+            {"GET", f, null, lecture},
+            {"GET", "/api/vehicules/flotte/" + flotte.getId(), null, lecture},
+            {"GET", v, null, lecture},
+            {"GET", v + "/alertes", null, lecture},
+            {"GET", "/api/flottes/" + flotte.getId() + "/positions", null, lecture},
+            {"GET", "/api/flottes/" + flotte.getId() + "/alertes", null, lecture},
+            {"GET", "/api/users", null, new Attendus(401, 403, 403, 200, 403)},
+            {"GET", "/api/vehicules/conducteur/" + c, null, conducteurSeul},
+            {"GET", "/api/conducteurs/" + c + "/alertes", null, conducteurSeul},
+            {"GET", "/api/users/" + c, null, conducteurSeul},
+            {"PUT", v, "{\"immatriculation\":\"" + vehicule.getImmatriculation() + "\",\"type\":\"CAMION\"}",
+                    modification},
+            {"POST", "/api/vehicules", "{\"immatriculation\":\"" + immatriculation()
+                    + "\",\"type\":\"MOTO\",\"flotteId\":" + flotte.getId() + "}",
+                    new Attendus(401, 403, 403, 403, 201)},
+            {"PUT", l + "/conducteur", "{\"conducteurId\":" + nouveauConducteur.getId() + "}", modification},
+            {"DELETE", l + "/conducteur", null, modification},
+            {"DELETE", l, null, new Attendus(401, 403, 403, 403, 204)},
+            {"PUT", f, "{\"nom\":\"" + flotte.getNom() + "\"}", modification},
+            {"DELETE", f, null, new Attendus(401, 403, 403, 403, 204)},
+        };
+
+        for (Object[] ligne : matrice) {
+            verifierMatrice((String) ligne[0], (String) ligne[1], (String) ligne[2], (Attendus) ligne[3],
+                    jetonConducteur, jetonAutre, jetonAdmin);
+        }
+    }
+
+    @Test
+    void administrateurEnLectureSeuleSurLesVehicules() throws Exception {
+        HttpResponse<String> refus = appeler("DELETE", "/api/vehicules/" + vehicule.getId() + "/conducteur",
+                creerJeton(creerCompte(Role.ADMINISTRATEUR)), null);
+        assertEquals(403, refus.statusCode());
+        assertErreur(refus, "L'administrateur a un accès en lecture seule.");
+
+        HttpResponse<String> autre = appeler("PUT", "/api/vehicules/" + vehicule.getId(),
+                creerJeton(creerCompte(Role.GESTIONNAIRE)),
+                "{\"immatriculation\":\"" + vehicule.getImmatriculation() + "\",\"type\":\"CAMION\"}");
+        assertEquals(403, autre.statusCode());
+        assertErreur(autre, "Seul le gestionnaire de cette flotte peut modifier ses véhicules.");
+
+        HttpResponse<String> flotteInconnue = appeler("GET", "/api/vehicules/flotte/" + ID_INEXISTANT,
+                jetonGestion, null);
+        assertEquals(404, flotteInconnue.statusCode());
+        assertErreur(flotteInconnue, "Flotte introuvable.");
+    }
+
+    @Test
+    void suppressionDeCompteParLAdministrateurOuSoiMeme() throws Exception {
+        User victime = creerCompte(Role.CONDUCTEUR);
+        String route = "/api/users/" + victime.getId();
+        String jetonAdmin = creerJeton(creerCompte(Role.ADMINISTRATEUR));
+
+        assertEquals(401, appeler("DELETE", route, null, null).statusCode());
+        HttpResponse<String> parConducteur = appeler("DELETE", route, creerJeton(conducteur), null);
+        assertEquals(403, parConducteur.statusCode());
+        assertErreur(parConducteur, "Suppression d'un autre compte interdite.");
+        assertEquals(403, appeler("DELETE", route, jetonGestion, null).statusCode());
+        assertTrue(userRepository.existsById(victime.getId()));
+
+        assertEquals(204, appeler("DELETE", route, jetonAdmin, null).statusCode());
+        assertFalse(userRepository.existsById(victime.getId()));
+
+        HttpResponse<String> introuvable = appeler("DELETE", "/api/users/" + ID_INEXISTANT, jetonAdmin, null);
+        assertEquals(404, introuvable.statusCode());
+        assertErreur(introuvable, "Utilisateur introuvable.");
+
+        User autoSuppression = creerCompte(Role.GESTIONNAIRE);
+        assertEquals(204, appeler("DELETE", "/api/users/" + autoSuppression.getId(),
+                creerJeton(autoSuppression), null).statusCode());
+        assertFalse(userRepository.existsById(autoSuppression.getId()));
+
+        // Gestionnaire supprimé par l'administrateur : ses flottes suivent, le conducteur reste.
+        assertEquals(204, appeler("DELETE", "/api/users/" + gestionnaire.getId(), jetonAdmin, null).statusCode());
+        assertFalse(flotteRepository.existsById(flotte.getId()));
+        assertTrue(userRepository.existsById(conducteur.getId()));
+    }
+
+    @Test
+    void parametresHistoriquesFacultatifsEtControles() throws Exception {
+        User autre = creerCompte(Role.GESTIONNAIRE);
+        Flotte flotteAutre = creerFlotte(autre, "Flotte de l'autre " + UUID.randomUUID());
+
+        HttpResponse<String> detailSansParametre = appeler("GET", "/flottes/" + flotte.getId(), jetonGestion, null);
+        assertEquals(200, detailSansParametre.statusCode());
+
+        HttpResponse<String> mauvaisUtilisateur = appeler("GET",
+                "/flottes/" + flotte.getId() + "?utilisateurId=" + autre.getId(), jetonGestion, null);
+        assertEquals(403, mauvaisUtilisateur.statusCode());
+        assertErreur(mauvaisUtilisateur, "Le paramètre « utilisateurId » doit désigner le compte connecté.");
+
+        HttpResponse<String> mauvaisGestionnaire = appeler("POST", "/flottes?gestionnaireId=" + autre.getId(),
+                jetonGestion, "{\"nom\":\"Usurpée\"}");
+        assertEquals(403, mauvaisGestionnaire.statusCode());
+        assertErreur(mauvaisGestionnaire, "Le paramètre « gestionnaireId » doit désigner le compte connecté.");
+
+        User nouveau = creerCompte(Role.GESTIONNAIRE);
+        HttpResponse<String> creee = appeler("POST", "/flottes", creerJeton(nouveau), "{\"nom\":\"Sans paramètre\"}");
+        assertEquals(200, creee.statusCode(), creee.body());
+        assertTrue(creee.body().contains("\"gestionnaireId\":" + nouveau.getId()), creee.body());
+
+        HttpResponse<String> parAdmin = appeler("POST", "/flottes", creerJeton(creerCompte(Role.ADMINISTRATEUR)),
+                "{\"nom\":\"Admin\"}");
+        assertEquals(403, parAdmin.statusCode());
+
+        // GET /flottes : ses flottes pour un gestionnaire, toutes pour l'administrateur.
+        String siennes = appeler("GET", "/flottes", jetonGestion, null).body();
+        assertTrue(siennes.contains(flotte.getNom()), siennes);
+        assertFalse(siennes.contains(flotteAutre.getNom()), siennes);
+        String toutes = appeler("GET", "/flottes", creerJeton(creerCompte(Role.ADMINISTRATEUR)), null).body();
+        assertTrue(toutes.contains(flotte.getNom()) && toutes.contains(flotteAutre.getNom()));
+
+        HttpResponse<String> flottesDunAutre = appeler("GET", "/flottes/gestionnaire/" + autre.getId(),
+                jetonGestion, null);
+        assertEquals(403, flottesDunAutre.statusCode());
+    }
+
+    @Test
+    void routesPubliquesRestentAccessibles() throws Exception {
+        assertEquals(200, appeler("POST", "/api/users/deconnexion", null, null).statusCode() / 100 * 100);
+        assertEquals(401, appeler("POST", "/api/users/connexion", null,
+                "{\"email\":\"inconnu@example.test\",\"motDePasse\":\"x\"}").statusCode());
+        assertEquals(200, appeler("GET", "/v3/api-docs", null, null).statusCode());
+    }
+
+    @Test
+    void simulateurListeSesVehiculesAvecSaCle() throws Exception {
+        Vehicule libre = creerVehicule(flotte, null);
+
+        assertEquals(401, appeler("GET", "/api/simulateur/vehicules", null, null).statusCode());
+
+        HttpResponse<String> liste = appelerSimulateur("GET", "/api/simulateur/vehicules", null);
+        assertEquals(200, liste.statusCode(), liste.body());
+        assertTrue(liste.body().contains("{\"vehiculeId\":" + vehicule.getId() + ",\"flotteId\":" + flotte.getId()
+                + ",\"centreLatitude\":48.1,\"centreLongitude\":2.1,\"rayonMetres\":1000.0}"), liste.body());
+        assertFalse(liste.body().contains("\"vehiculeId\":" + libre.getId() + ","), liste.body());
+    }
+
+    @Test
+    void desactiverUnConducteurSuspendSonVehiculeSansLeDissocier() throws Exception {
+        String jetonAdmin = creerJeton(creerCompte(Role.ADMINISTRATEUR));
+        String route = "/api/users/" + conducteur.getId() + "/actif";
+
+        assertEquals(200, appeler("PATCH", route, jetonAdmin, "{\"actif\":false}").statusCode());
+        Vehicule suspendu = vehiculeRepository.findById(vehicule.getId()).orElseThrow();
+        assertFalse(suspendu.getActif());
+        assertEquals(vehicule.getId(), vehiculeRepository.findByConducteurId(conducteur.getId()).orElseThrow().getId());
+        assertFalse(appelerSimulateur("GET", "/api/simulateur/vehicules", null).body()
+                .contains("\"vehiculeId\":" + vehicule.getId() + ","));
+        IllegalArgumentException refus = assertThrows(IllegalArgumentException.class,
+                () -> positionService.preparerPositionSimulee(new PositionGpsRequest(vehicule.getId(), 48.1, 2.1)));
+        assertEquals("Ce véhicule n'est pas actif.", refus.getMessage());
+
+        assertEquals(200, appeler("PATCH", route, jetonAdmin, "{\"actif\":true}").statusCode());
+        assertTrue(vehiculeRepository.findById(vehicule.getId()).orElseThrow().getActif());
+        assertTrue(appelerSimulateur("GET", "/api/simulateur/vehicules", null).body()
+                .contains("\"vehiculeId\":" + vehicule.getId() + ","));
+
+        // Un gestionnaire désactivé : ses véhicules ne changent pas.
+        assertEquals(200, appeler("PATCH", "/api/users/" + gestionnaire.getId() + "/actif", jetonAdmin,
+                "{\"actif\":false}").statusCode());
+        assertTrue(vehiculeRepository.findById(vehicule.getId()).orElseThrow().getActif());
+        assertEquals(403, appeler("GET", "/flottes", jetonGestion, null).statusCode());
+    }
+
     // ---------------------------------------------------------------- outils
+
+    private HttpResponse<String> appelerSimulateur(String methode, String chemin, String json) throws Exception {
+        HttpRequest.Builder requete = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + chemin))
+                .timeout(Duration.ofSeconds(10))
+                .header("X-Simulateur-Key", "cle-simulateur-test")
+                .method(methode, json == null
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json));
+        if (json != null) {
+            requete.header("Content-Type", "application/json");
+        }
+        return httpClient.send(requete.build(), HttpResponse.BodyHandlers.ofString());
+    }
 
     private static void assertVitesseProcheDe36(Double vitesseKmh) {
         assertTrue(vitesseKmh != null && vitesseKmh > 28 && vitesseKmh <= 36.1, "Vitesse : " + vitesseKmh);

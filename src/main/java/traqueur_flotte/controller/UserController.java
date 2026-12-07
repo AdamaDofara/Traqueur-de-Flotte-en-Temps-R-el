@@ -16,7 +16,6 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -137,11 +136,17 @@ public class UserController {
         return ResponseEntity.ok(new ApiMessageResponse("Le mot de passe a été réinitialisé."));
     }
 
-    /** Retourne la liste historique des utilisateurs, sans valeurs de mot de passe. */
-    @Operation(summary = "Lister les utilisateurs", description = "Route historique conservée pour compatibilité; le DTO de réponse ne contient pas de mot de passe.")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Liste retournée")})
+    /** Retourne la liste des utilisateurs (administrateur), sans valeurs de mot de passe. */
+    @Operation(summary = "Lister les utilisateurs (administrateur)", description = "Le DTO de réponse ne contient pas de mot de passe ; actif indique l'état du compte.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Liste retournée"),
+        @ApiResponse(responseCode = "401", description = "Authentification requise"),
+        @ApiResponse(responseCode = "403", description = "Réservé à l'administrateur", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @GetMapping
-    public ResponseEntity<List<UserDTO>> getAllUsers() {
+    public ResponseEntity<List<UserDTO>> getAllUsers(@AuthenticationPrincipal Jwt jwt) {
+        utilisateurConnecte.exigerRole(jwt, Role.ADMINISTRATEUR);
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
@@ -158,8 +163,8 @@ public class UserController {
     @GetMapping("/{id}")
         public ResponseEntity<UserResponseDTO> getUserById(
             @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @AuthenticationPrincipal Jwt jwt) {
+        verifierAcces(id, jwt);
         return ResponseEntity.ok(userService.getProfilById(id));
     }
 
@@ -178,8 +183,8 @@ public class UserController {
     public ResponseEntity<UserResponseDTO> modifierProfil(
             @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
             @RequestBody UpdateProfilRequest request,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @AuthenticationPrincipal Jwt jwt) {
+        verifierAcces(id, jwt);
         return ResponseEntity.ok(userService.modifierProfil(id, request));
     }
 
@@ -197,28 +202,34 @@ public class UserController {
     public ResponseEntity<ApiMessageResponse> changerMotDePasse(
             @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
             @RequestBody ChangePasswordRequest request,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @AuthenticationPrincipal Jwt jwt) {
+        verifierAcces(id, jwt);
         userService.changerMotDePasse(id, request);
         return ResponseEntity.ok(new ApiMessageResponse("Le mot de passe a été modifié."));
     }
 
         /** Supprime le compte courant; le client devra supprimer le JWT. */
-        @Operation(summary = "UC08 - Supprimer son compte", description = "Supprime le compte et ses flottes associées. Le client doit ensuite supprimer le JWT, qui reste valable jusqu'à expiration.")
+        @Operation(summary = "UC08 - Supprimer un compte (soi-même ou administrateur)", description = "Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés. Conducteur : son véhicule est dissocié. Le client doit ensuite supprimer le JWT.")
         @SecurityRequirement(name = "bearerAuth")
         @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Compte supprimé"),
             @ApiResponse(responseCode = "401", description = "Authentification requise", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Suppression d'un autre compte interdite", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Suppression d'un autre compte interdite (sauf administrateur)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
         })
         @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimerCompte(
-            @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @Parameter(description = "Identifiant du compte à supprimer", example = "42") @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        User utilisateur = utilisateurConnecte.exiger(jwt);
+        boolean soiMeme = utilisateur.getId().equals(id);
+        if (!soiMeme && utilisateur.getRole() != Role.ADMINISTRATEUR) {
+            throw new UserApiException(HttpStatus.FORBIDDEN, "Suppression d'un autre compte interdite.");
+        }
         userService.supprimerCompte(id);
-        SecurityContextHolder.clearContext();
+        if (soiMeme) {
+            SecurityContextHolder.clearContext();
+        }
         return ResponseEntity.noContent().build();
     }
 
@@ -262,18 +273,10 @@ public class UserController {
         return userService.changerEtatCompte(id, request == null ? null : request.actif(), administrateur);
     }
 
-    /** Vérifie que l'appelant possède bien le profil demandé. */
-    private void verifierAcces(Long id, Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new UserApiException(HttpStatus.UNAUTHORIZED, "Authentification requise.");
-        }
-        Long userId;
-        try {
-            userId = Long.valueOf(authentication.getName());
-        } catch (NumberFormatException exception) {
-            throw new UserApiException(HttpStatus.UNAUTHORIZED, "Le sujet du JWT est invalide.");
-        }
-        if (!id.equals(userId)) {
+    /** Vérifie que l'appelant (compte actif, lu dans le JWT) possède bien le profil demandé. */
+    private void verifierAcces(Long id, Jwt jwt) {
+        User utilisateur = utilisateurConnecte.exiger(jwt);
+        if (!id.equals(utilisateur.getId())) {
             throw new UserApiException(HttpStatus.FORBIDDEN, "Accès interdit à ce profil.");
         }
     }

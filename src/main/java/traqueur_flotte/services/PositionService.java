@@ -68,6 +68,10 @@ public class PositionService {
         if (simulation && conducteur == null) {
             throw new IllegalArgumentException("Ce véhicule n'a aucun conducteur affecté.");
         }
+        // Véhicule désactivé (compte du conducteur désactivé) : le simulateur ne l'anime plus.
+        if (simulation && !Boolean.TRUE.equals(vehicule.getActif())) {
+            throw new IllegalArgumentException("Ce véhicule n'est pas actif.");
+        }
         if (!simulation && (conducteur == null || !conducteur.getId().equals(conducteurId))) {
             throw new IllegalArgumentException("Ce véhicule n'est pas affecté à ton compte.");
         }

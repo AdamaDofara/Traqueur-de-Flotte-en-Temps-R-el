@@ -268,6 +268,7 @@ public class UserService {
     /**
      * Active ou désactive un compte (administrateur, contrôlé par l'appelant).
      * Un compte désactivé ne peut plus se connecter ; ses routes protégées renvoient 403.
+     * Conducteur : son véhicule passe à actif = false (sans dissociation), puis true à la réactivation.
      */
     @Transactional
     public UserResponseDTO changerEtatCompte(Long id, Boolean actif, User administrateur) {
@@ -281,6 +282,12 @@ public class UserService {
 
         User utilisateur = getUser(id);
         utilisateur.setActif(actif);
+
+        if (utilisateur.getRole() == Role.CONDUCTEUR) {
+            // Le véhicule reste associé : il n'est plus suivi (ni simulé) tant que le compte est désactivé.
+            vehiculeRepository.findByConducteurId(id).ifPresent(vehicule -> vehicule.setActif(actif));
+        }
+
         return toResponse(userRepository.save(utilisateur));
     }
 
@@ -352,6 +359,7 @@ public class UserService {
         dto.setEmail(user.getEmail());
         dto.setTelephone(user.getTelephone());
         dto.setRole(user.getRole());
+        dto.setActif(user.isActif());
         return dto;
     }
 
