@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import traqueur_flotte.DTO.UserResponseDTO;
+import traqueur_flotte.model.Alerte;
 import traqueur_flotte.model.Flotte;
 import traqueur_flotte.model.Role;
 import traqueur_flotte.model.TypeVehicule;
@@ -226,6 +228,30 @@ class GestionIntegrationTest {
         assertErreur(introuvable, "Flotte introuvable");
     }
 
+    // ---------------------------------------------------------------- ② dates des alertes
+
+    @Test
+    void horodatagesDesAlertesSontEnUtcAvecZ() throws Exception {
+        creerAlerte(vehicule, conducteur,
+                LocalDateTime.of(2026, 3, 14, 9, 26, 53),
+                LocalDateTime.of(2026, 3, 14, 9, 40, 0));
+        creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 3, 15, 8, 0, 0), null);
+
+        String alertesConducteur = appeler("GET", "/api/conducteurs/" + conducteur.getId() + "/alertes",
+                creerJeton(conducteur), null).body();
+        assertTrue(alertesConducteur.contains("\"horodatageSortie\":\"2026-03-15T08:00:00Z\""),
+                alertesConducteur);
+        assertTrue(alertesConducteur.contains("\"horodatageEntree\":null"), alertesConducteur);
+        assertTrue(alertesConducteur.contains("\"horodatageSortie\":\"2026-03-14T09:26:53Z\""),
+                alertesConducteur);
+        assertTrue(alertesConducteur.contains("\"horodatageEntree\":\"2026-03-14T09:40:00Z\""),
+                alertesConducteur);
+
+        String alertesFlotte = appeler("GET", "/api/flottes/" + flotte.getId() + "/alertes",
+                creerJeton(gestionnaire), null).body();
+        assertTrue(alertesFlotte.contains("\"horodatageSortie\":\"2026-03-14T09:26:53Z\""), alertesFlotte);
+    }
+
     // ---------------------------------------------------------------- outils
 
     private void assertErreur(HttpResponse<String> reponse, String message) {
@@ -249,6 +275,21 @@ class GestionIntegrationTest {
         }
 
         return httpClient.send(requete.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private Alerte creerAlerte(Vehicule concerne, User chauffeur, LocalDateTime sortie, LocalDateTime entree) {
+        Alerte alerte = new Alerte();
+        alerte.setVehicule(concerne);
+        alerte.setConducteur(chauffeur);
+        alerte.setHorodatageSortie(sortie);
+        alerte.setLatitudeSortie(48.12);
+        alerte.setLongitudeSortie(2.1);
+        if (entree != null) {
+            alerte.setHorodatageEntree(entree);
+            alerte.setLatitudeEntree(48.1);
+            alerte.setLongitudeEntree(2.1);
+        }
+        return alerteRepository.save(alerte);
     }
 
     private Flotte creerFlotte(User proprietaire, String nom) {

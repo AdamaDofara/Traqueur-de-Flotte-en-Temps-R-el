@@ -1,5 +1,8 @@
 package traqueur_flotte.services;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -97,12 +100,17 @@ public class AlerteService {
         return new AlerteResponseDTO(
                 alerte.getId(),
                 alerte.getVehicule().getId(),
-                alerte.getHorodatageSortie(),
+                enUtc(alerte.getHorodatageSortie()),
                 alerte.getLatitudeSortie(),
                 alerte.getLongitudeSortie(),
-                alerte.getHorodatageEntree(),
+                enUtc(alerte.getHorodatageEntree()),
                 alerte.getLatitudeEntree(),
                 alerte.getLongitudeEntree()
         );
+    }
+
+    // Les horodatages des alertes sont enregistrés en UTC (ZoneFlotteService).
+    private static Instant enUtc(LocalDateTime horodatage) {
+        return horodatage == null ? null : horodatage.toInstant(ZoneOffset.UTC);
     }
 }

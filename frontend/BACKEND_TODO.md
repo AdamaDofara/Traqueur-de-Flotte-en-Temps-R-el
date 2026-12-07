@@ -29,13 +29,13 @@ SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 | Sujet | Ce qui a changé |
 |---|---|
 | Erreurs | Toute `ResponseStatusException` renvoie `{ "erreur": "message" }` (`ApiExceptionHandler`), comme `/api/users`. `VehiculeService` renvoie 400 / 404 / 409 avec un message au lieu de 500. Nouveau : 409 « Ce véhicule a déjà un conducteur. Dissociez-le d'abord. » (l'ancien conducteur n'est plus écrasé). JSON illisible ou paramètre invalide → 400 lisible. |
+| Dates | `AlerteResponseDTO.horodatageSortie` / `horodatageEntree` sont des `Instant` : `"2026-03-14T09:26:53Z"`. Colonnes inchangées (UTC). `lireDateUtc` accepte les deux formats. |
 
 ## Compensé côté front
 
 | Constat | Ce que fait le front | Évolution souhaitée |
 |---|---|---|
 | Les messages de position n'ont pas de vitesse | Vitesse calculée entre les deux dernières positions (`utils/geo.js → vitesseKmh`) | Champ `vitesseKmh` dans `PositionGpsMessage` |
-| `AlerteResponseDTO` renvoie des `LocalDateTime` UTC sans fuseau | Le front ajoute `Z` à la lecture (`api/alertes.js → lireDateUtc`) | Renvoyer un `Instant` (ISO avec `Z`), comme `recueA` et `horodatage` |
 | Le back ne garde que la dernière position | Trajet gardé en mémoire, 200 positions max par véhicule (`realtime/trails.js`) | Historique de positions, si besoin d'un tracé après rechargement |
 | `/ws` n'autorise aucune origine | Le proxy Vite réécrit l'en-tête `Origin` (`vite.config.ts`) | `setAllowedOrigins(...)` pour un déploiement sans proxy |
 

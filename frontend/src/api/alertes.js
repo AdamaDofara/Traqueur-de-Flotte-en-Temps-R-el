@@ -3,7 +3,7 @@ import { api } from './client.js'
 // Voir AlerteController.
 // AlerteResponseDTO : { id, vehiculeId, horodatageSortie, latitudeSortie, longitudeSortie,
 //                       horodatageEntree, latitudeEntree, longitudeEntree }
-// Les horodatages sont des LocalDateTime en UTC, sans suffixe « Z » : utiliser lireDateUtc.
+// Les horodatages sont des Instant UTC (suffixe « Z ») ; lireDateUtc accepte aussi l'ancien format sans fuseau.
 
 /** Gestionnaire propriétaire ou administrateur. → AlerteResponseDTO[] (plus récente d'abord) */
 export async function getAlertesFlotte(flotteId) {
