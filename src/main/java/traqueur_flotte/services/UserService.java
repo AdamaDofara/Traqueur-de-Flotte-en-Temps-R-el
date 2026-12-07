@@ -20,8 +20,11 @@ import traqueur_flotte.DTO.ResetPasswordRequest;
 import traqueur_flotte.DTO.UpdateProfilRequest;
 import traqueur_flotte.DTO.UserDTO;
 import traqueur_flotte.DTO.UserResponseDTO;
+import traqueur_flotte.model.Role;
 import traqueur_flotte.model.User;
+import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.UserRepository;
+import traqueur_flotte.repository.VehiculeRepository;
 
 /** Logique métier utilisateur: validation, encodage, authentification et persistance. */
 @Service
@@ -32,10 +35,18 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AlerteRepository alerteRepository;
+    private final VehiculeRepository vehiculeRepository;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AlerteRepository alerteRepository,
+            VehiculeRepository vehiculeRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.alerteRepository = alerteRepository;
+        this.vehiculeRepository = vehiculeRepository;
     }
 
     /** Inscrit un utilisateur après validation et hashage BCrypt de son mot de passe. */
@@ -197,10 +208,29 @@ public class UserService {
         userRepository.save(user);
     }
 
-    /** Supprime le compte; la relation JPA supprime également ses flottes associées. */
+    /**
+     * Supprime le compte. Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés.
+     * Conducteur : son véhicule est dissocié (il reste dans la flotte), ses alertes sont conservées.
+     */
     @Transactional
     public void supprimerCompte(Long id) {
-        userRepository.delete(getUser(id));
+        User utilisateur = getUser(id);
+
+        if (utilisateur.getRole() == Role.GESTIONNAIRE) {
+            // Ses flottes et leurs véhicules suivent le compte (cascade) : leurs alertes d'abord.
+            alerteRepository.supprimerParGestionnaire(id);
+        }
+
+        if (utilisateur.getRole() == Role.CONDUCTEUR) {
+            // Le véhicule reste dans sa flotte, sans conducteur ; les alertes passées sont conservées.
+            vehiculeRepository.findByConducteurId(id).ifPresent(vehicule -> {
+                vehicule.setConducteur(null);
+                vehicule.setActif(false);
+                vehiculeRepository.saveAndFlush(vehicule);
+            });
+        }
+
+        userRepository.delete(utilisateur);
     }
 
     /** Adaptateur de compatibilité pour les anciens appelants du DTO UserDTO. */

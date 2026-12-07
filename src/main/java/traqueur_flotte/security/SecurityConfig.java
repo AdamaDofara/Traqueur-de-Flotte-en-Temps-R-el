@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
@@ -120,6 +121,8 @@ public class SecurityConfig {
                                 "/api/vehicules/conducteur/{conducteurId}",
                                 "/api/conducteurs/{conducteurId}/alertes"
                         ).authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/flottes/{flotteId}").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/flottes/{flotteId}").authenticated()
                         .requestMatchers(
                                 "/api/users/inscription",
                                 "/api/users/connexion",

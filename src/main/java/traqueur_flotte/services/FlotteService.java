@@ -12,6 +12,7 @@ import traqueur_flotte.model.User;
 import traqueur_flotte.model.Vehicule;
 import traqueur_flotte.model.Role;
 
+import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.FlotteRepository;
 import traqueur_flotte.repository.UserRepository;
 import traqueur_flotte.repository.VehiculeRepository;
@@ -19,6 +20,7 @@ import traqueur_flotte.repository.VehiculeRepository;
 import traqueur_flotte.DTO.CreateFlotteDTO;
 import traqueur_flotte.DTO.FlotteDTO;
 import traqueur_flotte.DTO.FlotteDetailDTO;
+import traqueur_flotte.DTO.UpdateFlotteDTO;
 import traqueur_flotte.DTO.VehiculeDTO;
 
 
@@ -28,17 +30,20 @@ public class FlotteService {
     private final FlotteRepository flotteRepository;
     private final UserRepository userRepository;
     private final VehiculeRepository vehiculeRepository;
+    private final AlerteRepository alerteRepository;
 
 
     // Constructeur
     public FlotteService(
             FlotteRepository flotteRepository,
             UserRepository userRepository,
-            VehiculeRepository vehiculeRepository) {
+            VehiculeRepository vehiculeRepository,
+            AlerteRepository alerteRepository) {
 
         this.flotteRepository = flotteRepository;
         this.userRepository = userRepository;
         this.vehiculeRepository = vehiculeRepository;
+        this.alerteRepository = alerteRepository;
     }
 
 
@@ -59,6 +64,13 @@ public class FlotteService {
                 "Une flotte doit obligatoirement avoir un nom"
             );
         }
+
+
+        validerZone(
+            dto.getCentreLatitude(),
+            dto.getCentreLongitude(),
+            dto.getRayonMetres()
+        );
 
 
         // Vérifier que l'utilisateur existe
@@ -285,6 +297,143 @@ public class FlotteService {
 
 
         return dto;
+    }
+
+
+    // =========================================================
+    // Modifier le nom et la zone d'une flotte (gestionnaire propriétaire)
+    // =========================================================
+
+    @Transactional
+    public FlotteDTO modifierFlotte(
+            Long flotteId,
+            UpdateFlotteDTO dto,
+            User utilisateur) {
+
+        Flotte flotte = trouverFlotte(flotteId);
+        verifierProprietaire(flotte, utilisateur);
+
+        if (dto == null || dto.nom() == null || dto.nom().isBlank()) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Une flotte doit obligatoirement avoir un nom"
+            );
+        }
+
+        String nom = dto.nom().trim();
+        validerZone(dto.centreLatitude(), dto.centreLongitude(), dto.rayonMetres());
+
+        if (flotteRepository.existsByNomAndGestionnaireIdAndIdNot(
+                nom, utilisateur.getId(), flotteId)) {
+
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Une flotte avec ce nom existe déjà"
+            );
+        }
+
+        flotte.setNom(nom);
+        flotte.setCentreLatitude(dto.centreLatitude());
+        flotte.setCentreLongitude(dto.centreLongitude());
+        flotte.setRayonMetres(dto.rayonMetres());
+
+        return convertirEnDTO(flotteRepository.save(flotte));
+    }
+
+
+    // =========================================================
+    // Supprimer une flotte (gestionnaire propriétaire)
+    // Ses véhicules et leurs alertes sont supprimés ; les comptes
+    // conducteurs sont conservés et simplement dissociés.
+    // =========================================================
+
+    @Transactional
+    public void supprimerFlotte(
+            Long flotteId,
+            User utilisateur) {
+
+        Flotte flotte = trouverFlotte(flotteId);
+        verifierProprietaire(flotte, utilisateur);
+
+        // Même verrou que PositionService : aucune alerte ne peut être créée
+        // sur ces véhicules pendant la suppression.
+        List<Vehicule> vehicules =
+            vehiculeRepository.findVehiculesByFlotteIdOrderById(flotteId);
+
+        for (Vehicule vehicule : vehicules) {
+            vehicule.setConducteur(null);
+            vehicule.setActif(false);
+        }
+
+        alerteRepository.supprimerParFlotte(flotteId);
+
+        // Les véhicules suivent la flotte (cascade ALL de Flotte.vehicules).
+        flotteRepository.delete(flotte);
+    }
+
+
+    // =========================================================
+    // Règles communes
+    // =========================================================
+
+    private Flotte trouverFlotte(Long flotteId) {
+        return flotteRepository
+            .findById(flotteId)
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Flotte introuvable"
+                )
+            );
+    }
+
+    // L'administrateur consulte les flottes mais ne les modifie pas.
+    private void verifierProprietaire(Flotte flotte, User utilisateur) {
+        if (utilisateur.getRole() != Role.GESTIONNAIRE
+                || flotte.getGestionnaire() == null
+                || !flotte.getGestionnaire().getId().equals(utilisateur.getId())) {
+
+            throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Seul le gestionnaire de cette flotte peut la modifier ou la supprimer"
+            );
+        }
+    }
+
+    // Zone facultative : les trois valeurs, ou aucune.
+    static void validerZone(Double latitude, Double longitude, Double rayonMetres) {
+        boolean aucune = latitude == null && longitude == null && rayonMetres == null;
+        if (aucune) {
+            return;
+        }
+
+        if (latitude == null || longitude == null || rayonMetres == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La zone doit avoir une latitude, une longitude et un rayon, ou aucun des trois"
+            );
+        }
+
+        if (!Double.isFinite(latitude) || latitude < -90 || latitude > 90) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La latitude du centre doit être comprise entre -90 et 90"
+            );
+        }
+
+        if (!Double.isFinite(longitude) || longitude < -180 || longitude > 180) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La longitude du centre doit être comprise entre -180 et 180"
+            );
+        }
+
+        if (!Double.isFinite(rayonMetres) || rayonMetres <= 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Le rayon de la zone doit être supérieur à 0 mètre"
+            );
+        }
     }
 
 

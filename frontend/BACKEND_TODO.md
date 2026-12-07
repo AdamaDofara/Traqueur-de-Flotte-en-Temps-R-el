@@ -32,6 +32,9 @@ SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 | Dates | `AlerteResponseDTO.horodatageSortie` / `horodatageEntree` sont des `Instant` : `"2026-03-14T09:26:53Z"`. Colonnes inchangées (UTC). `lireDateUtc` accepte les deux formats. |
 | Vitesse | `PositionGpsMessage.vitesseKmh` (STOMP et `GET /api/flottes/{id}/positions`) et `ConducteurVehiculeDTO.derniereVitesseKmh`. Le simulateur envoie sa vitesse ; sinon le back la calcule entre deux positions (1 à 120 s d'écart), sinon `null`. Le front utilise `vitesseKmh` et calcule seulement si elle manque. |
 | Noms et compteurs | `VehiculeResponseDTO` + `conducteurPrenom`, `conducteurNom`. `VehiculeDTO` (détail de flotte) + `conducteurId`, `conducteurPrenom`, `conducteurNom`. `FlotteDTO` + `gestionnairePrenom`, `gestionnaireNom`, `nombreVehicules`, `nombreVehiculesActifs`. `FlotteDetailDTO` + `gestionnairePrenom`, `gestionnaireNom`. `AlerteResponseDTO` + `immatriculation`, `flotteId`, `flotteNom`, `conducteurId`, `conducteurPrenom`, `conducteurNom` (conducteur au moment de la sortie), `gestionnaireId`, `gestionnairePrenom`, `gestionnaireNom`. |
+| Flottes | `PUT /flottes/{id}` (nom + zone, zone à `null` = supprimée) et `DELETE /flottes/{id}` (204), réservés au gestionnaire propriétaire (JWT) : 403 pour l'admin et les autres comptes. La zone est validée aussi à la création (trois valeurs ou aucune, rayon > 0). Front : `creerFlotte`, `modifierFlotte`, `supprimerFlotte`. |
+| Suppressions (option A) | Supprimer un véhicule supprime ses alertes. Supprimer une flotte supprime ses véhicules et leurs alertes ; les conducteurs sont dissociés, leurs comptes conservés. Supprimer un compte gestionnaire supprime aussi les alertes de ses flottes ; supprimer un compte conducteur le dissocie de son véhicule. Front : `ConfirmDialog`, `SuppressionFlotteDialog`, `SuppressionVehiculeDialog` (nombre de véhicules, d'alertes, conducteurs dissociés), prêts pour les écrans gestionnaire. |
+| Véhicules (front) | `creerVehicule`, `modifierVehicule`, `supprimerVehicule`, `associerConducteur`, `dissocierConducteur` dans `api/vehicules.js` (routes existantes). |
 
 ## Compensé côté front
 
@@ -45,7 +48,6 @@ SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 Rien n'est mocké pour l'instant : ces écrans ne sont pas commencés. Liste reprise de CLAUDE.md et vérifiée dans le code :
 
 - Liste des alertes : toutes (admin), par véhicule. Par flotte : `GET /api/flottes/{id}/alertes` existe.
-- `PUT` et `DELETE /flottes/{id}` (modifier la zone, supprimer une flotte).
 - Recherche d'un compte CONDUCTEUR par e-mail, pour l'association (`PUT /api/vehicules/{id}/conducteur` attend un `conducteurId`).
 - Activer / désactiver un compte (admin).
 - `GET /flottes`, `GET /api/vehicules/**`, `GET /api/users` sont publics (`anyRequest().permitAll()`) ;

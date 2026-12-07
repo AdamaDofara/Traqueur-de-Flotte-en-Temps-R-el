@@ -1,6 +1,7 @@
 package traqueur_flotte;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -369,6 +370,149 @@ class GestionIntegrationTest {
         assertTrue(alertes.contains("\"gestionnaireId\":" + gestionnaire.getId()), alertes);
         assertTrue(alertes.contains("\"gestionnairePrenom\":\"Camille\",\"gestionnaireNom\":\"Martin\""),
                 alertes);
+    }
+
+    // ---------------------------------------------------------------- ⑤ modifier et supprimer une flotte
+
+    @Test
+    void gestionnaireModifieLeNomEtLaZoneDeSaFlotte() throws Exception {
+        String route = "/flottes/" + flotte.getId();
+        String jeton = creerJeton(gestionnaire);
+        String nouveauNom = "Renommée " + UUID.randomUUID();
+
+        HttpResponse<String> modifiee = appeler("PUT", route, jeton,
+                "{\"nom\":\" " + nouveauNom + " \",\"centreLatitude\":49.4179,"
+                        + "\"centreLongitude\":2.8261,\"rayonMetres\":3000}");
+        assertEquals(200, modifiee.statusCode(), modifiee.body());
+        assertTrue(modifiee.body().contains("\"nom\":\"" + nouveauNom + "\""), modifiee.body());
+        assertTrue(modifiee.body().contains("\"rayonMetres\":3000.0"), modifiee.body());
+        assertTrue(modifiee.body().contains("\"nombreVehicules\":1"), modifiee.body());
+
+        HttpResponse<String> sansZone = appeler("PUT", route, jeton,
+                "{\"nom\":\"" + nouveauNom + "\",\"centreLatitude\":null,"
+                        + "\"centreLongitude\":null,\"rayonMetres\":null}");
+        assertEquals(200, sansZone.statusCode());
+        assertTrue(sansZone.body().contains("\"rayonMetres\":null"), sansZone.body());
+        assertNull(flotteRepository.findById(flotte.getId()).orElseThrow().getRayonMetres());
+    }
+
+    @Test
+    void modificationDeFlotteValideEtProtege() throws Exception {
+        String route = "/flottes/" + flotte.getId();
+        String jeton = creerJeton(gestionnaire);
+        String zone = ",\"centreLatitude\":49.4,\"centreLongitude\":2.8,\"rayonMetres\":";
+
+        HttpResponse<String> rayonNul = appeler("PUT", route, jeton, "{\"nom\":\"A\"" + zone + "0}");
+        assertEquals(400, rayonNul.statusCode());
+        assertErreur(rayonNul, "Le rayon de la zone doit être supérieur à 0 mètre");
+
+        HttpResponse<String> incomplete = appeler("PUT", route, jeton,
+                "{\"nom\":\"A\",\"centreLatitude\":49.4,\"rayonMetres\":500}");
+        assertEquals(400, incomplete.statusCode());
+        assertErreur(incomplete, "La zone doit avoir une latitude, une longitude et un rayon, ou aucun des trois");
+
+        HttpResponse<String> latitude = appeler("PUT", route, jeton,
+                "{\"nom\":\"A\",\"centreLatitude\":91,\"centreLongitude\":2.8,\"rayonMetres\":500}");
+        assertEquals(400, latitude.statusCode());
+        assertErreur(latitude, "La latitude du centre doit être comprise entre -90 et 90");
+
+        HttpResponse<String> sansNom = appeler("PUT", route, jeton, "{\"nom\":\" \"}");
+        assertEquals(400, sansNom.statusCode());
+        assertErreur(sansNom, "Une flotte doit obligatoirement avoir un nom");
+
+        Flotte autre = creerFlotte(gestionnaire, "Autre " + UUID.randomUUID());
+        HttpResponse<String> doublon = appeler("PUT", route, jeton, "{\"nom\":\"" + autre.getNom() + "\"}");
+        assertEquals(409, doublon.statusCode());
+        assertErreur(doublon, "Une flotte avec ce nom existe déjà");
+
+        String corps = "{\"nom\":\"Piratée\"}";
+        assertEquals(401, appeler("PUT", route, null, corps).statusCode());
+        for (Role role : Role.values()) {
+            User intrus = creerCompte(role);
+            HttpResponse<String> refus = appeler("PUT", route, creerJeton(intrus), corps);
+            assertEquals(403, refus.statusCode(), role.name());
+            assertErreur(refus, "Seul le gestionnaire de cette flotte peut la modifier ou la supprimer");
+        }
+
+        HttpResponse<String> introuvable = appeler("PUT", "/flottes/" + ID_INEXISTANT, jeton, corps);
+        assertEquals(404, introuvable.statusCode());
+        assertErreur(introuvable, "Flotte introuvable");
+
+        assertEquals(flotte.getNom(), flotteRepository.findById(flotte.getId()).orElseThrow().getNom());
+    }
+
+    @Test
+    void creationDeFlotteValideAussiLaZone() throws Exception {
+        User nouveau = creerCompte(Role.GESTIONNAIRE);
+        HttpResponse<String> reponse = appeler("POST", "/flottes?gestionnaireId=" + nouveau.getId(), null,
+                "{\"nom\":\"Zone vide\",\"centreLatitude\":49.4,\"centreLongitude\":2.8,\"rayonMetres\":-5}");
+        assertEquals(400, reponse.statusCode());
+        assertErreur(reponse, "Le rayon de la zone doit être supérieur à 0 mètre");
+    }
+
+    @Test
+    void suppressionDeFlotteSupprimeVehiculesEtAlertesMaisPasLesConducteurs() throws Exception {
+        Vehicule libre = creerVehicule(flotte, null);
+        Long alerteId = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 5, 1, 8, 0), null).getId();
+        String route = "/flottes/" + flotte.getId();
+
+        assertEquals(401, appeler("DELETE", route, null, null).statusCode());
+        assertEquals(403, appeler("DELETE", route, creerJeton(creerCompte(Role.GESTIONNAIRE)), null).statusCode());
+        assertEquals(403, appeler("DELETE", route, creerJeton(creerCompte(Role.ADMINISTRATEUR)), null).statusCode());
+        assertEquals(403, appeler("DELETE", route, creerJeton(conducteur), null).statusCode());
+        assertEquals(404, appeler("DELETE", "/flottes/" + ID_INEXISTANT, creerJeton(gestionnaire), null)
+                .statusCode());
+        assertTrue(flotteRepository.existsById(flotte.getId()));
+
+        HttpResponse<String> supprimee = appeler("DELETE", route, creerJeton(gestionnaire), null);
+        assertEquals(204, supprimee.statusCode(), supprimee.body());
+
+        assertFalse(flotteRepository.existsById(flotte.getId()));
+        assertFalse(vehiculeRepository.existsById(vehicule.getId()));
+        assertFalse(vehiculeRepository.existsById(libre.getId()));
+        assertFalse(alerteRepository.existsById(alerteId));
+        assertTrue(userRepository.existsById(conducteur.getId()));
+        assertTrue(vehiculeRepository.findByConducteurId(conducteur.getId()).isEmpty());
+        assertTrue(userRepository.existsById(gestionnaire.getId()));
+
+        // Le conducteur peut être associé à un véhicule d'une autre flotte.
+        Flotte nouvelle = creerFlotte(gestionnaire, "Nouvelle " + UUID.randomUUID());
+        Vehicule suivant = creerVehicule(nouvelle, null);
+        assertEquals(200, appeler("PUT", "/api/vehicules/" + suivant.getId() + "/conducteur", null,
+                "{\"conducteurId\":" + conducteur.getId() + "}").statusCode());
+    }
+
+    @Test
+    void suppressionDunVehiculeAvecAlertes() throws Exception {
+        Long alerteId = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 5, 2, 8, 0), null).getId();
+
+        HttpResponse<String> reponse = appeler("DELETE", "/api/vehicules/" + vehicule.getId(), null, null);
+        assertEquals(204, reponse.statusCode(), reponse.body());
+
+        assertFalse(vehiculeRepository.existsById(vehicule.getId()));
+        assertFalse(alerteRepository.existsById(alerteId));
+        assertTrue(userRepository.existsById(conducteur.getId()));
+    }
+
+    @Test
+    void suppressionDeComptes() throws Exception {
+        Long alerteId = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 5, 3, 8, 0), null).getId();
+
+        // Conducteur : son véhicule reste dans la flotte, sans conducteur, avec ses alertes.
+        HttpResponse<String> conducteurSupprime = appeler("DELETE", "/api/users/" + conducteur.getId(),
+                creerJeton(conducteur), null);
+        assertEquals(204, conducteurSupprime.statusCode(), conducteurSupprime.body());
+        assertTrue(vehiculeRepository.existsById(vehicule.getId()));
+        assertFalse(vehiculeRepository.findById(vehicule.getId()).orElseThrow().getActif());
+        assertTrue(alerteRepository.existsById(alerteId));
+
+        // Gestionnaire : ses flottes, leurs véhicules et leurs alertes.
+        HttpResponse<String> gestionnaireSupprime = appeler("DELETE", "/api/users/" + gestionnaire.getId(),
+                creerJeton(gestionnaire), null);
+        assertEquals(204, gestionnaireSupprime.statusCode(), gestionnaireSupprime.body());
+        assertFalse(flotteRepository.existsById(flotte.getId()));
+        assertFalse(vehiculeRepository.existsById(vehicule.getId()));
+        assertFalse(alerteRepository.existsById(alerteId));
     }
 
     // ---------------------------------------------------------------- outils

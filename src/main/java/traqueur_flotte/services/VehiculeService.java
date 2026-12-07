@@ -16,6 +16,7 @@ import traqueur_flotte.model.Flotte;
 import traqueur_flotte.model.Role;
 import traqueur_flotte.model.User;
 import traqueur_flotte.model.Vehicule;
+import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.FlotteRepository;
 import traqueur_flotte.repository.UserRepository;
 import traqueur_flotte.repository.VehiculeRepository;
@@ -26,15 +27,18 @@ public class VehiculeService {
     private final VehiculeRepository vehiculeRepository;
     private final FlotteRepository flotteRepository;
     private final UserRepository userRepository;
+    private final AlerteRepository alerteRepository;
 
     public VehiculeService(
             VehiculeRepository vehiculeRepository,
             FlotteRepository flotteRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AlerteRepository alerteRepository) {
 
         this.vehiculeRepository = vehiculeRepository;
         this.flotteRepository = flotteRepository;
         this.userRepository = userRepository;
+        this.alerteRepository = alerteRepository;
     }
 
     // UC14 - Ajouter un véhicule à une flotte
@@ -118,10 +122,16 @@ public class VehiculeService {
         return convertirEnDTO(vehiculeSauvegarde);
     }
 
-    // UC18 - Supprimer un véhicule
+    // UC18 - Supprimer un véhicule et ses alertes (le compte du conducteur est conservé)
+    @Transactional
     public void supprimerVehicule(Long id) {
 
-        vehiculeRepository.delete(trouverVehicule(id));
+        // Même verrou que PositionService : pas de nouvelle alerte pendant la suppression.
+        Vehicule vehicule = vehiculeRepository.findVehiculeById(id)
+                .orElseThrow(() -> introuvable("Véhicule introuvable."));
+
+        alerteRepository.supprimerParVehicule(id);
+        vehiculeRepository.delete(vehicule);
     }
 
     // UC19 - Associer un conducteur

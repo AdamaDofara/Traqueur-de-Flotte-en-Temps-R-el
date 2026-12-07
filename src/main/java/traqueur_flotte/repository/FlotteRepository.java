@@ -14,5 +14,7 @@ public interface FlotteRepository extends JpaRepository<Flotte, Long> {
 
     boolean existsByNomAndGestionnaireId(String nom, Long gestionnaireId);
 
+    boolean existsByNomAndGestionnaireIdAndIdNot(String nom, Long gestionnaireId, Long id);
+
     int countByGestionnaireId(Long gestionnaireId);
 }

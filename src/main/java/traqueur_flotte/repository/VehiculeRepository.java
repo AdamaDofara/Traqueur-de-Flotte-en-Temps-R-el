@@ -24,4 +24,8 @@ public interface VehiculeRepository extends JpaRepository<Vehicule, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Vehicule> findVehiculeById(Long id);
+
+    // Verrouille les véhicules d'une flotte (même verrou que PositionService) avant leur suppression.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Vehicule> findVehiculesByFlotteIdOrderById(Long flotteId);
 }
