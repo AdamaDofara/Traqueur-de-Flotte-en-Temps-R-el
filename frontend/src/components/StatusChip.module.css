@@ -65,8 +65,9 @@
   background: var(--color-active);
 }
 
+/* L'orange est réservé aux alertes : la reconnexion clignote en gris. */
 .reconnexion .point {
-  background: var(--color-alert);
+  background: var(--color-inactive);
   animation: clignoter 1.2s ease-in-out infinite;
 }
 

@@ -1,0 +1,48 @@
+# Points à traiter côté back
+
+Ce fichier liste ce que le front attend du back et qui n'existe pas encore,
+ou qui existe sous une forme que le front doit compenser.
+Chaque entrée indique ce que fait le front en attendant.
+
+## Ajouté sur la branche `feature/front-conducteur`
+
+Ces routes et canaux ont été ajoutés au back avec accord, ils ne sont plus simulés :
+
+| Besoin | Route / canal | Accès |
+|---|---|---|
+| Position du conducteur en direct | `/topic/conducteur/{id}/positions` (même `PositionGpsMessage` que la flotte) | le conducteur lui-même |
+| Véhicule, zone et dernière position du conducteur | `GET /api/vehicules/conducteur/{id}` → `ConducteurVehiculeDTO` (404 sans véhicule) | JWT du conducteur |
+| Historique des alertes du conducteur | `GET /api/conducteurs/{id}/alertes` → `AlerteResponseDTO[]` | JWT du conducteur |
+| Conducteur au moment de l'alerte | `Alerte.conducteur` (nullable, `ON DELETE SET NULL`) | — |
+| Véhicule simulé dès l'association | `actif = true` à l'association, `false` à la dissociation | — |
+
+Les alertes enregistrées avant l'ajout de `Alerte.conducteur` ont ce champ vide et n'apparaissent
+dans l'historique d'aucun conducteur. Rattachement facultatif (approximatif si le véhicule a changé de conducteur) :
+
+```sql
+UPDATE alerte a JOIN vehicule v ON v.vehicule_id = a.vehicule_id
+SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
+```
+
+## Compensé côté front
+
+| Constat | Ce que fait le front | Évolution souhaitée |
+|---|---|---|
+| Les messages de position n'ont pas de vitesse | Vitesse calculée entre les deux dernières positions (`utils/geo.js → vitesseKmh`) | Champ `vitesseKmh` dans `PositionGpsMessage` |
+| `AlerteResponseDTO` renvoie des `LocalDateTime` UTC sans fuseau | Le front ajoute `Z` à la lecture (`api/alertes.js → lireDateUtc`) | Renvoyer un `Instant` (ISO avec `Z`), comme `recueA` et `horodatage` |
+| Le back ne garde que la dernière position | Trajet gardé en mémoire, 200 positions max par véhicule (`realtime/trails.js`) | Historique de positions, si besoin d'un tracé après rechargement |
+| Les erreurs `ResponseStatusException` n'ont pas de corps lisible par défaut | Messages par code HTTP dans `api/client.js → messageErreur` | Format d'erreur unique `{ erreur }` pour toutes les routes |
+| `/ws` n'autorise aucune origine | Le proxy Vite réécrit l'en-tête `Origin` (`vite.config.ts`) | `setAllowedOrigins(...)` pour un déploiement sans proxy |
+
+## Manquant pour les espaces gestionnaire et administrateur (pas encore développés)
+
+Rien n'est mocké pour l'instant : ces écrans ne sont pas commencés. Liste reprise de CLAUDE.md et vérifiée dans le code :
+
+- Liste des alertes : toutes (admin), par véhicule. Par flotte : `GET /api/flottes/{id}/alertes` existe.
+- `PUT` et `DELETE /flottes/{id}` (modifier la zone, supprimer une flotte).
+- Recherche d'un compte CONDUCTEUR par e-mail, pour l'association (`PUT /api/vehicules/{id}/conducteur` attend un `conducteurId`).
+- Activer / désactiver un compte (admin).
+- Nom du conducteur dans `VehiculeResponseDTO`, nom du gestionnaire dans `FlotteDTO`.
+- `GET /flottes`, `GET /api/vehicules/**`, `GET /api/users` sont publics (`anyRequest().permitAll()`) ;
+  `GET /api/users` expose ainsi l'e-mail et le téléphone de tous les comptes sans authentification.
+- `VehiculeService` lève des `RuntimeException` (réponse 500) pour « introuvable » ou « déjà associé » au lieu de 404 / 409.

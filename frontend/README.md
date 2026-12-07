@@ -1,75 +1,36 @@
-# React + TypeScript + Vite
+# Traqueur de flotte — front React
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Vite + React 19, JavaScript (JSX), react-router, axios, Leaflet, STOMP (`@stomp/stompjs`).
+Conventions, design tokens et routes : voir `CLAUDE.md` à la racine. Routes manquantes côté back : `BACKEND_TODO.md`.
 
-Currently, two official plugins are available:
+## Lancer
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+npm install
+npm run dev        # http://localhost:5173, proxy /api, /flottes et /ws vers http://localhost:8080
+npm run build
+npm run lint
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Le back doit tourner avec le profil `websocket-demo` (sinon pas de WebSocket ni de géorepérage).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Mode simulé
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+$env:VITE_MOCK_REALTIME = "true"; npm run dev
 ```
+
+Les hooks `useDriverSocket` et `useFleetSocket` gardent la même interface mais ne se connectent pas :
+positions et alertes sont simulées dans le navigateur (`src/realtime/simulation.js`).
+La connexion, le véhicule et l'historique viennent toujours du back.
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `src/api/` | Un fichier par ressource du back (noms de champs identiques aux DTO) |
+| `src/auth/` | Session (localStorage), `AuthProvider`, `useAuth`, `RequireRole` |
+| `src/realtime/` | Client STOMP, `useDriverSocket`, `useFleetSocket`, trajets en mémoire (200 points / véhicule), simulation |
+| `src/components/` | `FleetMap`, `StatusChip`, `BottomNav`, `AlertTakeover`, `Icon`, `ui/` (Champ, Bouton, Message, états) |
+| `src/conducteur/` | Espace conducteur : données partagées, mise en page mobile, pages Accueil / Alertes / Profil |
+| `src/pages/` | Connexion, inscription, pages d'attente des autres espaces |
