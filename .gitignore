@@ -41,6 +41,7 @@ build/
 .env
 .env.*
 !.env.example
+!.env.example.properties
 frontend/.env
 frontend/.env.*
 !frontend/.env.example
