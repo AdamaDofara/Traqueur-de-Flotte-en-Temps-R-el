@@ -5,6 +5,8 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+CLAUDE.md
+
 ### STS ###
 .apt_generated
 .classpath
