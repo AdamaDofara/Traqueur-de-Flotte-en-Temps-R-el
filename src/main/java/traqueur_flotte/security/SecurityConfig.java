@@ -124,6 +124,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/flottes/{flotteId}").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/flottes/{flotteId}").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/vehicules/{id}/alertes", "/api/alertes").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/users/conducteurs").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/users/{id}/actif").authenticated()
                         .requestMatchers(
                                 "/api/users/inscription",
                                 "/api/users/connexion",

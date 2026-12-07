@@ -577,6 +577,86 @@ class GestionIntegrationTest {
         assertErreur(compteInactif, "Compte inaccessible.");
     }
 
+    // ---------------------------------------------------------------- ⑦ comptes
+
+    @Test
+    void rechercheDunConducteurParEmail() throws Exception {
+        String recherche = "/api/users/conducteurs?email=%20" + conducteur.getEmail().toUpperCase() + "%20";
+
+        HttpResponse<String> gestion = appeler("GET", recherche, creerJeton(gestionnaire), null);
+        assertEquals(200, gestion.statusCode(), gestion.body());
+        assertTrue(gestion.body().contains("\"id\":" + conducteur.getId() + ","), gestion.body());
+        assertTrue(gestion.body().contains("\"prenom\":\"Thomas\""), gestion.body());
+        assertTrue(gestion.body().contains("\"vehiculeId\":" + vehicule.getId()), gestion.body());
+        assertTrue(gestion.body().contains("\"immatriculation\":\"" + vehicule.getImmatriculation() + "\""));
+
+        User libre = creerCompte(Role.CONDUCTEUR);
+        HttpResponse<String> sansVehicule = appeler("GET", "/api/users/conducteurs?email=" + libre.getEmail(),
+                creerJeton(creerCompte(Role.ADMINISTRATEUR)), null);
+        assertEquals(200, sansVehicule.statusCode());
+        assertTrue(sansVehicule.body().contains("\"vehiculeId\":null"), sansVehicule.body());
+
+        assertEquals(401, appeler("GET", recherche, null, null).statusCode());
+        HttpResponse<String> refus = appeler("GET", recherche, creerJeton(conducteur), null);
+        assertEquals(403, refus.statusCode());
+        assertErreur(refus, "Action non autorisée pour votre rôle.");
+
+        HttpResponse<String> inconnu = appeler("GET", "/api/users/conducteurs?email=personne@example.test",
+                creerJeton(gestionnaire), null);
+        assertEquals(404, inconnu.statusCode());
+        assertErreur(inconnu, "Aucun compte conducteur avec cette adresse e-mail.");
+
+        HttpResponse<String> autreRole = appeler("GET", "/api/users/conducteurs?email=" + gestionnaire.getEmail(),
+                creerJeton(gestionnaire), null);
+        assertEquals(404, autreRole.statusCode());
+
+        HttpResponse<String> vide = appeler("GET", "/api/users/conducteurs?email=", creerJeton(gestionnaire), null);
+        assertEquals(400, vide.statusCode());
+        assertErreur(vide, "L'adresse e-mail est obligatoire.");
+    }
+
+    @Test
+    void administrateurActiveEtDesactiveLesComptes() throws Exception {
+        User administrateur = creerCompte(Role.ADMINISTRATEUR);
+        String jeton = creerJeton(administrateur);
+        String route = "/api/users/" + conducteur.getId() + "/actif";
+
+        HttpResponse<String> desactive = appeler("PATCH", route, jeton, "{\"actif\":false}");
+        assertEquals(200, desactive.statusCode(), desactive.body());
+        assertTrue(desactive.body().contains("\"actif\":false"), desactive.body());
+        assertFalse(userRepository.findById(conducteur.getId()).orElseThrow().isActif());
+
+        HttpResponse<String> connexion = appeler("POST", "/api/users/connexion", null,
+                "{\"email\":\"" + conducteur.getEmail() + "\",\"motDePasse\":\"Fixture-test\"}");
+        assertEquals(403, connexion.statusCode());
+        assertErreur(connexion, "Ce compte est désactivé.");
+        assertEquals(403, appeler("GET", "/api/conducteurs/" + conducteur.getId() + "/alertes",
+                creerJeton(conducteur), null).statusCode());
+
+        HttpResponse<String> reactive = appeler("PATCH", route, jeton, "{\"actif\":true}");
+        assertEquals(200, reactive.statusCode());
+        assertTrue(userRepository.findById(conducteur.getId()).orElseThrow().isActif());
+
+        HttpResponse<String> sansValeur = appeler("PATCH", route, jeton, "{}");
+        assertEquals(400, sansValeur.statusCode());
+        assertErreur(sansValeur, "Le champ « actif » est obligatoire (true ou false).");
+
+        HttpResponse<String> soiMeme = appeler("PATCH", "/api/users/" + administrateur.getId() + "/actif", jeton,
+                "{\"actif\":false}");
+        assertEquals(403, soiMeme.statusCode());
+        assertErreur(soiMeme, "Vous ne pouvez pas modifier l'état de votre propre compte.");
+
+        HttpResponse<String> introuvable = appeler("PATCH", "/api/users/" + ID_INEXISTANT + "/actif", jeton,
+                "{\"actif\":false}");
+        assertEquals(404, introuvable.statusCode());
+        assertErreur(introuvable, "Utilisateur introuvable.");
+
+        assertEquals(401, appeler("PATCH", route, null, "{\"actif\":false}").statusCode());
+        assertEquals(403, appeler("PATCH", route, creerJeton(gestionnaire), "{\"actif\":false}").statusCode());
+        assertEquals(403, appeler("PATCH", route, creerJeton(conducteur), "{\"actif\":false}").statusCode());
+        assertTrue(userRepository.findById(conducteur.getId()).orElseThrow().isActif());
+    }
+
     // ---------------------------------------------------------------- outils
 
     private static void assertVitesseProcheDe36(Double vitesseKmh) {

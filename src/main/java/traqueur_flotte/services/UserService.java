@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import traqueur_flotte.DTO.ChangePasswordRequest;
+import traqueur_flotte.DTO.ConducteurRechercheDTO;
 import traqueur_flotte.DTO.ForgotPasswordRequest;
 import traqueur_flotte.DTO.LoginRequest;
 import traqueur_flotte.DTO.RegisterRequest;
@@ -22,6 +23,7 @@ import traqueur_flotte.DTO.UserDTO;
 import traqueur_flotte.DTO.UserResponseDTO;
 import traqueur_flotte.model.Role;
 import traqueur_flotte.model.User;
+import traqueur_flotte.model.Vehicule;
 import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.UserRepository;
 import traqueur_flotte.repository.VehiculeRepository;
@@ -231,6 +233,55 @@ public class UserService {
         }
 
         userRepository.delete(utilisateur);
+    }
+
+    /**
+     * Compte CONDUCTEUR dont l'e-mail correspond exactement (casse et espaces ignorés),
+     * avec son véhicule s'il en a un. 404 si aucun compte, ou si le compte a un autre rôle.
+     */
+    @Transactional(readOnly = true)
+    public ConducteurRechercheDTO rechercherConducteur(String email) {
+        String normalise = normalizeEmail(email);
+        if (normalise.isEmpty()) {
+            throw badRequest("L'adresse e-mail est obligatoire.");
+        }
+
+        User conducteur = userRepository.findByEmail(normalise)
+                .filter(utilisateur -> utilisateur.getRole() == Role.CONDUCTEUR)
+                .orElseThrow(() -> new UserApiException(
+                        HttpStatus.NOT_FOUND, "Aucun compte conducteur avec cette adresse e-mail."));
+
+        Vehicule vehicule = vehiculeRepository.findByConducteurId(conducteur.getId()).orElse(null);
+
+        return new ConducteurRechercheDTO(
+                conducteur.getId(),
+                conducteur.getPrenom(),
+                conducteur.getNom(),
+                conducteur.getEmail(),
+                conducteur.getTelephone(),
+                conducteur.isActif(),
+                vehicule == null ? null : vehicule.getId(),
+                vehicule == null ? null : vehicule.getImmatriculation()
+        );
+    }
+
+    /**
+     * Active ou désactive un compte (administrateur, contrôlé par l'appelant).
+     * Un compte désactivé ne peut plus se connecter ; ses routes protégées renvoient 403.
+     */
+    @Transactional
+    public UserResponseDTO changerEtatCompte(Long id, Boolean actif, User administrateur) {
+        if (actif == null) {
+            throw badRequest("Le champ « actif » est obligatoire (true ou false).");
+        }
+        if (id.equals(administrateur.getId())) {
+            throw new UserApiException(
+                    HttpStatus.FORBIDDEN, "Vous ne pouvez pas modifier l'état de votre propre compte.");
+        }
+
+        User utilisateur = getUser(id);
+        utilisateur.setActif(actif);
+        return toResponse(userRepository.save(utilisateur));
     }
 
     /** Adaptateur de compatibilité pour les anciens appelants du DTO UserDTO. */
