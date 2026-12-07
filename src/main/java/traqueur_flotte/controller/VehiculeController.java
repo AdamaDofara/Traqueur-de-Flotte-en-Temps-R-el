@@ -19,11 +19,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import traqueur_flotte.DTO.AlerteResponseDTO;
 import traqueur_flotte.DTO.AssocierConducteurDTO;
 import traqueur_flotte.DTO.ConducteurVehiculeDTO;
 import traqueur_flotte.DTO.CreateVehiculeDTO;
 import traqueur_flotte.DTO.UpdateVehiculeDTO;
 import traqueur_flotte.DTO.VehiculeResponseDTO;
+import traqueur_flotte.security.UtilisateurConnecte;
+import traqueur_flotte.services.AlerteService;
 import traqueur_flotte.services.VehiculeService;
 
 @RestController
@@ -31,9 +34,16 @@ import traqueur_flotte.services.VehiculeService;
 public class VehiculeController {
 
     private final VehiculeService vehiculeService;
+    private final AlerteService alerteService;
+    private final UtilisateurConnecte utilisateurConnecte;
 
-    public VehiculeController(VehiculeService vehiculeService) {
+    public VehiculeController(
+            VehiculeService vehiculeService,
+            AlerteService alerteService,
+            UtilisateurConnecte utilisateurConnecte) {
         this.vehiculeService = vehiculeService;
+        this.alerteService = alerteService;
+        this.utilisateurConnecte = utilisateurConnecte;
     }
 
     // UC14 - Ajouter un véhicule
@@ -98,6 +108,17 @@ public class VehiculeController {
                 vehiculeService.getVehicule(id);
 
         return ResponseEntity.ok(vehicule);
+    }
+
+    // Alertes d'un véhicule, de la plus récente à la plus ancienne
+    @GetMapping("/{id}/alertes")
+    @Operation(summary = "Consulter les alertes d'un véhicule (gestionnaire de sa flotte ou administrateur)")
+    @SecurityRequirement(name = "bearerAuth")
+    public List<AlerteResponseDTO> listerAlertes(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+
+        return alerteService.listerParVehicule(id, utilisateurConnecte.exiger(jwt));
     }
 
     // UC17 - Modifier un véhicule

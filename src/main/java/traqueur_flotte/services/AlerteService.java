@@ -18,6 +18,7 @@ import traqueur_flotte.model.User;
 import traqueur_flotte.model.Vehicule;
 import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.FlotteRepository;
+import traqueur_flotte.repository.VehiculeRepository;
 import traqueur_flotte.repository.UserRepository;
 
 @Service
@@ -26,15 +27,18 @@ public class AlerteService {
     private final AlerteRepository alerteRepository;
     private final FlotteRepository flotteRepository;
     private final UserRepository userRepository;
+    private final VehiculeRepository vehiculeRepository;
 
     public AlerteService(
             AlerteRepository alerteRepository,
             FlotteRepository flotteRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            VehiculeRepository vehiculeRepository
     ) {
         this.alerteRepository = alerteRepository;
         this.flotteRepository = flotteRepository;
         this.userRepository = userRepository;
+        this.vehiculeRepository = vehiculeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +75,43 @@ public class AlerteService {
 
         return alerteRepository
                 .findByConducteur_IdOrderByHorodatageSortieDescIdDesc(conducteurId)
+                .stream()
+                .map(this::versDto)
+                .toList();
+    }
+
+    // Alertes d'un véhicule : gestionnaire de sa flotte ou administrateur.
+    @Transactional(readOnly = true)
+    public List<AlerteResponseDTO> listerParVehicule(Long vehiculeId, User utilisateur) {
+        Vehicule vehicule = vehiculeRepository.findById(vehiculeId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Véhicule introuvable."
+                ));
+
+        Flotte flotte = vehicule.getFlotte();
+        boolean autorise = utilisateur.getRole() == Role.ADMINISTRATEUR
+                || (utilisateur.getRole() == Role.GESTIONNAIRE
+                        && flotte != null
+                        && flotte.getGestionnaire() != null
+                        && flotte.getGestionnaire().getId().equals(utilisateur.getId()));
+        if (!autorise) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "Accès aux alertes de ce véhicule interdit."
+            );
+        }
+
+        return alerteRepository
+                .findByVehicule_IdOrderByHorodatageSortieDescIdDesc(vehiculeId)
+                .stream()
+                .map(this::versDto)
+                .toList();
+    }
+
+    // Toutes les alertes, toutes flottes confondues : administrateur (contrôlé par l'appelant).
+    @Transactional(readOnly = true)
+    public List<AlerteResponseDTO> listerToutes() {
+        return alerteRepository
+                .findAllByOrderByHorodatageSortieDescIdDesc()
                 .stream()
                 .map(this::versDto)
                 .toList();

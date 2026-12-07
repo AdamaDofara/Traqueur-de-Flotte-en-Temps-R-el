@@ -515,6 +515,68 @@ class GestionIntegrationTest {
         assertFalse(alerteRepository.existsById(alerteId));
     }
 
+    // ---------------------------------------------------------------- ⑥ alertes par véhicule et vue admin
+
+    @Test
+    void alertesDunVehicule() throws Exception {
+        Long ancienne = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 6, 1, 8, 0),
+                LocalDateTime.of(2026, 6, 1, 8, 20)).getId();
+        Long recente = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 6, 2, 8, 0), null).getId();
+        Long autreVehicule = creerAlerte(creerVehicule(flotte, null), null,
+                LocalDateTime.of(2026, 6, 3, 8, 0), null).getId();
+        String route = "/api/vehicules/" + vehicule.getId() + "/alertes";
+
+        HttpResponse<String> gestion = appeler("GET", route, creerJeton(gestionnaire), null);
+        assertEquals(200, gestion.statusCode(), gestion.body());
+        String corps = gestion.body();
+        assertTrue(corps.indexOf("\"id\":" + recente + ",") < corps.indexOf("\"id\":" + ancienne + ","), corps);
+        assertTrue(corps.indexOf("\"id\":" + ancienne + ",") > 0, corps);
+        assertFalse(corps.contains("\"id\":" + autreVehicule + ","), corps);
+
+        assertEquals(200, appeler("GET", route, creerJeton(creerCompte(Role.ADMINISTRATEUR)), null).statusCode());
+        assertEquals(401, appeler("GET", route, null, null).statusCode());
+
+        HttpResponse<String> autreGestionnaire = appeler("GET", route, creerJeton(creerCompte(Role.GESTIONNAIRE)), null);
+        assertEquals(403, autreGestionnaire.statusCode());
+        assertErreur(autreGestionnaire, "Accès aux alertes de ce véhicule interdit.");
+        assertEquals(403, appeler("GET", route, creerJeton(conducteur), null).statusCode());
+
+        HttpResponse<String> introuvable = appeler("GET", "/api/vehicules/" + ID_INEXISTANT + "/alertes",
+                creerJeton(gestionnaire), null);
+        assertEquals(404, introuvable.statusCode());
+        assertErreur(introuvable, "Véhicule introuvable.");
+    }
+
+    @Test
+    void toutesLesAlertesPourLAdministrateur() throws Exception {
+        Long alerteId = creerAlerte(vehicule, conducteur, LocalDateTime.of(2026, 6, 4, 8, 0), null).getId();
+        User autreGestionnaire = creerCompte(Role.GESTIONNAIRE);
+        Flotte autreFlotte = creerFlotte(autreGestionnaire, "Autre flotte " + UUID.randomUUID());
+        Long autreAlerte = creerAlerte(creerVehicule(autreFlotte, null), null,
+                LocalDateTime.of(2026, 6, 5, 8, 0), null).getId();
+
+        HttpResponse<String> admin = appeler("GET", "/api/alertes", creerJeton(creerCompte(Role.ADMINISTRATEUR)), null);
+        assertEquals(200, admin.statusCode(), admin.body());
+        assertTrue(admin.body().contains("\"id\":" + alerteId + ","), admin.body());
+        assertTrue(admin.body().contains("\"id\":" + autreAlerte + ","), admin.body());
+        assertTrue(admin.body().indexOf("\"id\":" + autreAlerte + ",") < admin.body().indexOf("\"id\":" + alerteId + ","));
+        assertTrue(admin.body().contains("\"flotteNom\":\"" + autreFlotte.getNom() + "\""));
+
+        assertEquals(401, appeler("GET", "/api/alertes", null, null).statusCode());
+        HttpResponse<String> gestion = appeler("GET", "/api/alertes", creerJeton(gestionnaire), null);
+        assertEquals(403, gestion.statusCode());
+        assertErreur(gestion, "Action non autorisée pour votre rôle.");
+        assertEquals(403, appeler("GET", "/api/alertes", creerJeton(conducteur), null).statusCode());
+
+        User desactive = creerCompte(Role.ADMINISTRATEUR);
+        String jeton = creerJeton(desactive);
+        desactive.setActif(false);
+        userRepository.save(desactive);
+        HttpResponse<String> compteInactif = appeler("GET", "/api/alertes", jeton, null);
+        assertEquals(403, compteInactif.statusCode());
+        assertErreur(compteInactif, "Compte inaccessible.");
+    }
+
     // ---------------------------------------------------------------- outils
 
     private static void assertVitesseProcheDe36(Double vitesseKmh) {

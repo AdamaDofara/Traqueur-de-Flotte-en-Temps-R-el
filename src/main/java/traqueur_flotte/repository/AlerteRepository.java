@@ -3,6 +3,7 @@ package traqueur_flotte.repository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -35,11 +36,21 @@ public interface AlerteRepository extends JpaRepository<Alerte, Long> {
             Long vehiculeId
     );
 
+    // Listes renvoyées en AlerteResponseDTO : véhicule, flotte, gestionnaire et conducteur
+    // sont chargés avec l'alerte (une seule requête).
+    @EntityGraph(attributePaths = {"vehicule", "vehicule.flotte", "vehicule.flotte.gestionnaire", "conducteur"})
     List<Alerte> findByVehicule_Flotte_IdOrderByHorodatageSortieDescIdDesc(
             Long flotteId
     );
 
+    @EntityGraph(attributePaths = {"vehicule", "vehicule.flotte", "vehicule.flotte.gestionnaire", "conducteur"})
     List<Alerte> findByConducteur_IdOrderByHorodatageSortieDescIdDesc(
             Long conducteurId
     );
+
+    @EntityGraph(attributePaths = {"vehicule", "vehicule.flotte", "vehicule.flotte.gestionnaire", "conducteur"})
+    List<Alerte> findByVehicule_IdOrderByHorodatageSortieDescIdDesc(Long vehiculeId);
+
+    @EntityGraph(attributePaths = {"vehicule", "vehicule.flotte", "vehicule.flotte.gestionnaire", "conducteur"})
+    List<Alerte> findAllByOrderByHorodatageSortieDescIdDesc();
 }

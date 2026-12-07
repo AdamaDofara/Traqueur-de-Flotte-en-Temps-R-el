@@ -1,4 +1,4 @@
-import { getAlertesFlotte } from './alertes.js'
+import { getAlertesFlotte, getAlertesVehicule } from './alertes.js'
 import { getVehicule, getVehiculesFlotte } from './vehicules.js'
 
 // Ce qu'emporte une suppression côté back (option A) :
@@ -17,11 +17,10 @@ export async function resumerSuppressionFlotte(flotteId) {
 
 /** → { immatriculation, alertes (nombre), conducteur: { id, prenom, nom } | null } */
 export async function resumerSuppressionVehicule(vehiculeId) {
-  const vehicule = await getVehicule(vehiculeId)
-  const alertes = await getAlertesFlotte(vehicule.flotteId)
+  const [vehicule, alertes] = await Promise.all([getVehicule(vehiculeId), getAlertesVehicule(vehiculeId)])
   return {
     immatriculation: vehicule.immatriculation,
-    alertes: alertes.filter((alerte) => alerte.vehiculeId === vehicule.id).length,
+    alertes: alertes.length,
     conducteur:
       vehicule.conducteurId == null
         ? null
