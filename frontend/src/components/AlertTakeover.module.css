@@ -1,21 +1,31 @@
-.ecran {
+/* Fenêtre modale centrée : reprend le toast orange de la maquette, en plus visible. */
+.fond {
   position: fixed;
   inset: 0;
-  z-index: 1000;
-  overflow-y: auto;
-  background: var(--color-bg);
-  animation: apparaitre 0.2s ease-out;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 27, 45, 0.45);
+  animation: apparaitre 0.18s ease-out;
 }
 
-.panneau {
+.fenetre {
+  width: min(480px, 100%);
   display: grid;
-  gap: 14px;
-  max-width: var(--mobile-width);
-  margin: 0 auto;
-  padding: calc(24px + env(safe-area-inset-top)) 22px 22px;
-  background: var(--color-alert);
-  color: #fff;
-  border-radius: 0 0 24px 24px;
+  gap: 20px;
+  padding: 28px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-alert-border);
+  border-top: 6px solid var(--color-alert);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 60px rgba(15, 27, 45, 0.28);
+}
+
+.entete {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
 }
 
 .pictogramme {
@@ -23,109 +33,107 @@
   place-items: center;
   width: 52px;
   height: 52px;
+  flex: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--color-alert-bg);
+  color: var(--color-alert);
 }
 
 .surtitre {
+  color: var(--color-alert-text);
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: #ffe1d2;
 }
 
 .titre {
-  font-size: 30px;
-  line-height: 1.15;
-  color: #fff;
+  margin-top: 4px;
+  color: var(--color-text);
+  font-size: 24px;
 }
 
 .details {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
-}
-
-.details div {
-  display: grid;
-  grid-template-columns: 82px 1fr;
-  align-items: baseline;
+  padding: 16px;
+  border-radius: var(--radius-field);
+  background: var(--color-alert-bg);
 }
 
 .details dt {
-  color: #ffe1d2;
+  color: var(--color-alert-text);
+  font-size: 13px;
 }
 
 .details dd {
-  margin: 0;
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-family: var(--font-title);
+  font-size: 18px;
   font-weight: 600;
-  font-size: 17px;
+}
+
+.details dd:global(.mono) {
+  font-family: var(--font-mono);
+  font-size: 16px;
 }
 
 .texte {
-  font-size: 16px;
-  line-height: 1.5;
+  color: var(--color-text-secondary);
 }
 
-.compris {
-  min-height: 52px;
-  border: 0;
-  border-radius: 12px;
-  background: #fff;
-  color: var(--color-alert-text);
-  font-size: 17px;
-  font-weight: 700;
+.actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
-.compris:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 3px;
-}
-
-.suite {
-  max-width: var(--mobile-width);
-  margin: 0 auto;
-  padding: 20px;
-}
-
-/* Bandeau réduit */
+/* Bandeau en haut du contenu tant que l'alerte est en cours. */
 .bandeau {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 56px;
-  padding: 10px 16px;
-  border: 0;
+  gap: 14px;
+  padding: 12px 12px 12px 18px;
+  border: 1px solid var(--color-alert-border);
   border-radius: var(--radius-card);
-  background: var(--color-alert);
-  color: #fff;
-  text-align: left;
+  background: var(--color-alert-bg);
+  color: var(--color-alert-text);
+}
+
+.iconeBandeau {
+  flex: none;
+  color: var(--color-alert);
 }
 
 .texteBandeau {
   flex: 1;
   display: grid;
-  font-size: 14px;
-  line-height: 1.3;
+  gap: 2px;
 }
 
-.texteBandeau strong {
+.texteBandeau span {
   font-size: 15px;
 }
 
 .voir {
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.2);
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  border: 1px solid var(--color-alert-border);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  color: var(--color-alert-text);
   font-weight: 600;
-  font-size: 14px;
+  white-space: nowrap;
+}
+
+.voir:hover {
+  border-color: var(--color-alert);
 }
 
 @keyframes apparaitre {
   from {
     opacity: 0;
-    transform: translateY(-12px);
   }
 }

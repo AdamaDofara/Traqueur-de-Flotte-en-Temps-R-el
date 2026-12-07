@@ -1,6 +1,7 @@
 # Traqueur de flotte — front React
 
 Vite + React 19, JavaScript (JSX), react-router, axios, Leaflet, STOMP (`@stomp/stompjs`).
+Cible PC uniquement pour l'instant (1280-1440 px) ; version mobile prévue plus tard.
 Conventions, design tokens et routes : voir `CLAUDE.md` à la racine. Routes manquantes côté back : `BACKEND_TODO.md`.
 
 ## Lancer
@@ -31,6 +32,6 @@ La connexion, le véhicule et l'historique viennent toujours du back.
 | `src/api/` | Un fichier par ressource du back (noms de champs identiques aux DTO) |
 | `src/auth/` | Session (localStorage), `AuthProvider`, `useAuth`, `RequireRole` |
 | `src/realtime/` | Client STOMP, `useDriverSocket`, `useFleetSocket`, trajets en mémoire (200 points / véhicule), simulation |
-| `src/components/` | `FleetMap`, `StatusChip`, `BottomNav`, `AlertTakeover`, `Icon`, `ui/` (Champ, Bouton, Message, états) |
-| `src/conducteur/` | Espace conducteur : données partagées, mise en page mobile, pages Accueil / Alertes / Profil |
+| `src/components/` | `FleetMap`, `StatusChip`, `ConducteurNav`, `AlertTakeover`, `AuthLayout`, `Icon`, `ui/` (Champ, Bouton, Message, états) |
+| `src/conducteur/` | Espace conducteur (PC, menu latéral) : données partagées, mise en page, pages Tableau de bord / Mes alertes / Mon profil |
 | `src/pages/` | Connexion, inscription, pages d'attente des autres espaces |

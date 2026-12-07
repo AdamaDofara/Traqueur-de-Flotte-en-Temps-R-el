@@ -1,41 +1,32 @@
 import { Link } from 'react-router-dom'
 import { lireDateUtc } from '../../api/alertes.js'
 import { ICONES_TYPE, LIBELLES_TYPE } from '../../api/vehicules.js'
-import { nomComplet } from '../../auth/roles.js'
 import Icon from '../../components/Icon.jsx'
 import StatusChip from '../../components/StatusChip.jsx'
 import Bouton from '../../components/ui/Bouton.jsx'
 import { Chargement, ErreurBloc, EtatVide } from '../../components/ui/Etats.jsx'
 import Message from '../../components/ui/Message.jsx'
 import {
-  estAujourdHui,
   formaterCoordonnees,
+  formaterDuree,
   formaterHeure,
-  formaterHeureMinute,
-  formaterJourHeure,
+  formaterJour,
   formaterVitesse,
 } from '../../utils/format.js'
 import CarteConducteur from '../CarteConducteur.jsx'
 import { useEspaceConducteur } from '../contexte.js'
+import EnTetePage from '../EnTetePage.jsx'
+import PastilleTempsReel from '../PastilleTempsReel.jsx'
 import styles from './AccueilConducteur.module.css'
 
-const STATUT_CONNEXION = {
-  connecte: 'en-direct',
-  reconnexion: 'reconnexion',
-  'hors-ligne': 'hors-ligne',
-}
+const TITRE = 'Ma position en direct'
+const NB_DERNIERES_ALERTES = 3
 
-function EnTete({ utilisateur, status }) {
-  const pastille = STATUT_CONNEXION[status]
-  return (
-    <header className={styles.entete}>
-      <div className={styles.identite}>
-        <StatusChip statut="conducteur" icone="volant" />
-        <h1 className={styles.nom}>{nomComplet(utilisateur)}</h1>
-      </div>
-      {pastille && <StatusChip statut={pastille} />}
-    </header>
-  )
+/** Dans la zone, hors zone, sans zone ou en attente de position. */
+function statutZone({ zone, position, horsZone }) {
+  if (!position) return { statut: 'non-suivi', libelle: 'En attente de position' }
+  if (!zone) return { statut: 'sans-zone', libelle: 'Zone non définie' }
+  return horsZone ? { statut: 'hors-zone', libelle: 'Hors zone' } : { statut: 'dans-zone', libelle: 'Dans la zone' }
 }
 
 function LigneStatut({ zone, position, horsZone }) {
@@ -68,56 +59,64 @@ function LigneStatut({ zone, position, horsZone }) {
   )
 }
 
-function ResumeAlertes({ alertes, alerteActive, erreurAlertes, rechargerAlertes }) {
-  if (erreurAlertes) {
-    return (
-      <section className={styles.carte} aria-label="Vos alertes">
-        <div className={styles.resume}>
-          <div>
-            <p className={styles.resumeTitre}>Historique indisponible</p>
-            <p className={styles.discret}>{erreurAlertes}</p>
-          </div>
+function DernieresAlertes({ alertes, erreurAlertes, rechargerAlertes }) {
+  const dernieres = alertes.slice(0, NB_DERNIERES_ALERTES)
+
+  return (
+    <section className={styles.bloc} aria-labelledby="dernieres-alertes">
+      <div className={styles.blocEntete}>
+        <h2 id="dernieres-alertes" className={styles.blocTitre}>
+          Dernières alertes
+        </h2>
+        <Link to="/conducteur/alertes" className={styles.lien}>
+          Mes alertes
+        </Link>
+      </div>
+
+      {erreurAlertes ? (
+        <div className={styles.erreurAlertes}>
+          <p>Historique indisponible : {erreurAlertes}</p>
           <button type="button" className={styles.lienBouton} onClick={rechargerAlertes}>
             Réessayer
           </button>
         </div>
-      </section>
-    )
-  }
-
-  const duJour = alertes.filter((a) => estAujourdHui(lireDateUtc(a.horodatageSortie)))
-  const derniere = alertes[0] ? lireDateUtc(alertes[0].horodatageSortie) : null
-
-  let titre = 'Aucune alerte aujourd’hui'
-  if (alerteActive) titre = `Alerte en cours depuis ${formaterHeureMinute(alerteActive.horodatage)}`
-  else if (duJour.length > 0) titre = `${duJour.length} alerte${duJour.length > 1 ? 's' : ''} aujourd’hui`
-
-  return (
-    <section className={styles.carte} aria-label="Vos alertes">
-      <div className={styles.resume}>
-        <div>
-          <p className={[styles.resumeTitre, (alerteActive || duJour.length > 0) && styles.texteAlerte].filter(Boolean).join(' ')}>
-            {titre}
-          </p>
-          <p className={styles.discret}>
-            {derniere ? `Dernière : ${formaterJourHeure(derniere)}` : 'Aucune alerte enregistrée'}
-          </p>
-        </div>
-        <Link to="/conducteur/alertes" className={styles.lien}>
-          Historique
-        </Link>
-      </div>
+      ) : dernieres.length === 0 ? (
+        <p className={styles.discret}>Aucune alerte enregistrée.</p>
+      ) : (
+        <ul className={styles.alertes}>
+          {dernieres.map((alerte) => {
+            const sortie = lireDateUtc(alerte.horodatageSortie)
+            const entree = lireDateUtc(alerte.horodatageEntree)
+            return (
+              <li key={alerte.id} className={styles.alerte}>
+                <div>
+                  <p className={styles.alerteHeure}>{formaterHeure(sortie)}</p>
+                  <p className={styles.discret}>{formaterJour(sortie)}</p>
+                </div>
+                {entree ? (
+                  <p className={styles.alerteRetour}>
+                    Retour {formaterHeure(entree)}
+                    <span className={styles.discret}> · {formaterDuree(entree - sortie)}</span>
+                  </p>
+                ) : (
+                  <StatusChip statut="en-cours" taille="petite" />
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </section>
   )
 }
 
 export default function AccueilConducteur() {
   const {
-    utilisateur,
     vehicule,
     chargement,
     erreur,
     recharger,
+    utilisateur,
     zone,
     position,
     trajet,
@@ -125,7 +124,6 @@ export default function AccueilConducteur() {
     vitesse,
     status,
     alertes,
-    alerteActive,
     erreurAlertes,
     rechargerAlertes,
   } = useEspaceConducteur()
@@ -133,7 +131,7 @@ export default function AccueilConducteur() {
   if (chargement) {
     return (
       <>
-        <EnTete utilisateur={utilisateur} />
+        <EnTetePage surtitre="Espace conducteur" titre={TITRE} />
         <Chargement texte="Chargement de votre véhicule…" />
       </>
     )
@@ -142,7 +140,7 @@ export default function AccueilConducteur() {
   if (erreur) {
     return (
       <>
-        <EnTete utilisateur={utilisateur} />
+        <EnTetePage surtitre="Espace conducteur" titre={TITRE} />
         <ErreurBloc message={erreur} onReessayer={() => recharger()} />
       </>
     )
@@ -151,7 +149,7 @@ export default function AccueilConducteur() {
   if (!vehicule) {
     return (
       <>
-        <EnTete utilisateur={utilisateur} />
+        <EnTetePage surtitre="Espace conducteur" titre={TITRE} />
         <EtatVide
           icone="volant"
           titre="Aucun véhicule pour le moment"
@@ -172,58 +170,73 @@ export default function AccueilConducteur() {
     )
   }
 
+  const zoneActuelle = statutZone({ zone, position, horsZone })
+
   return (
-    <div className={styles.pile}>
-      <EnTete utilisateur={utilisateur} status={status} />
+    <>
+      <EnTetePage
+        surtitre={
+          <>
+            {vehicule.flotteNom ?? 'Flotte'} · <span className="mono">{vehicule.immatriculation}</span>
+          </>
+        }
+        titre={TITRE}
+      >
+        <PastilleTempsReel status={status} recueA={position?.recueA} />
+        <StatusChip statut={zoneActuelle.statut}>{zoneActuelle.libelle}</StatusChip>
+      </EnTetePage>
 
       {!zone && (
-        <Message type="info">
-          Votre flotte n’a pas encore de zone autorisée. Votre position reste suivie et aucune alerte ne
-          sera déclenchée.
+        <Message type="info" className={styles.message}>
+          Votre flotte n’a pas encore de zone autorisée. Votre position reste suivie et aucune alerte ne sera
+          déclenchée.
         </Message>
       )}
 
-      <section className={styles.carte} aria-label="Votre position">
-        <CarteConducteur vehicule={vehicule} zone={zone} position={position} trajet={trajet} horsZone={horsZone} />
-        <div className={styles.details}>
-          <LigneStatut zone={zone} position={position} horsZone={horsZone} />
-          <dl className={styles.mesures}>
-            <div>
-              <dt>Vitesse</dt>
-              <dd>{formaterVitesse(vitesse)}</dd>
-            </div>
-            <div>
-              <dt>Mise à jour</dt>
-              <dd>{position ? formaterHeure(position.recueA) : '—'}</dd>
-            </div>
-            <div className={styles.pleineLargeur}>
-              <dt>Position</dt>
-              <dd className="mono">{position ? formaterCoordonnees(position.latitude, position.longitude) : '—'}</dd>
-            </div>
-          </dl>
-        </div>
-      </section>
+      <div className={styles.rangee}>
+        <section className={styles.carte} aria-label="Votre position">
+          <CarteConducteur vehicule={vehicule} zone={zone} position={position} trajet={trajet} horsZone={horsZone} />
+        </section>
 
-      <section className={styles.carte} aria-label="Votre véhicule">
-        <div className={styles.vehicule}>
-          <span className={styles.tuile}>
-            <Icon nom={ICONES_TYPE[vehicule.type] ?? 'voiture'} taille={28} />
-          </span>
-          <div>
-            <p className={`${styles.immatriculation} mono`}>{vehicule.immatriculation}</p>
-            <p className={styles.discret}>
-              {LIBELLES_TYPE[vehicule.type] ?? vehicule.type} · {vehicule.flotteNom ?? 'Flotte inconnue'}
-            </p>
-          </div>
-        </div>
-      </section>
+        <aside className={styles.panneau} aria-label="Détails">
+          <section className={styles.bloc} aria-label="Votre statut">
+            <LigneStatut zone={zone} position={position} horsZone={horsZone} />
+            <dl className={styles.mesures}>
+              <div>
+                <dt>Vitesse</dt>
+                <dd>{formaterVitesse(vitesse)}</dd>
+              </div>
+              <div>
+                <dt>Mise à jour</dt>
+                <dd>{position ? formaterHeure(position.recueA) : '—'}</dd>
+              </div>
+              <div className={styles.pleineLargeur}>
+                <dt>Coordonnées</dt>
+                <dd className="mono">{position ? formaterCoordonnees(position.latitude, position.longitude) : '—'}</dd>
+              </div>
+            </dl>
+          </section>
 
-      <ResumeAlertes
-        alertes={alertes}
-        alerteActive={alerteActive}
-        erreurAlertes={erreurAlertes}
-        rechargerAlertes={rechargerAlertes}
-      />
-    </div>
+          <section className={styles.bloc} aria-labelledby="mon-vehicule">
+            <h2 id="mon-vehicule" className={styles.blocTitre}>
+              Mon véhicule
+            </h2>
+            <div className={styles.vehicule}>
+              <span className={styles.tuile}>
+                <Icon nom={ICONES_TYPE[vehicule.type] ?? 'voiture'} taille={26} />
+              </span>
+              <div>
+                <p className={`${styles.immatriculation} mono`}>{vehicule.immatriculation}</p>
+                <p className={styles.discret}>
+                  {LIBELLES_TYPE[vehicule.type] ?? vehicule.type} · {vehicule.flotteNom ?? 'Flotte inconnue'}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <DernieresAlertes alertes={alertes} erreurAlertes={erreurAlertes} rechargerAlertes={rechargerAlertes} />
+        </aside>
+      </div>
+    </>
   )
 }

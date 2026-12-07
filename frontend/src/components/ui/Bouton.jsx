@@ -1,6 +1,6 @@
 import styles from './Bouton.module.css'
 
-/** Bouton texte. variante : primaire | secondaire | danger | clair. */
+/** Bouton texte. variante : primaire | secondaire | danger | alerte. */
 export default function Bouton({
   variante = 'primaire',
   pleineLargeur = false,

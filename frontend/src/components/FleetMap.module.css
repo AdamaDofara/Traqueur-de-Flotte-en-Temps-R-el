@@ -26,6 +26,49 @@
   pointer-events: auto;
 }
 
+.legende {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 10px 16px;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pointLegende {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #1d5fd1;
+}
+
+.pointLegendeAlerte {
+  background: #c2410c;
+}
+
+.zoneLegende {
+  width: 14px;
+  height: 14px;
+  border: 1.5px dashed #1d5fd1;
+  border-radius: 50%;
+}
+
 /* Les icônes divIcon sont ancrées au point exact : leur contenu est centré dessus. */
 .racineIcone {
   background: none;

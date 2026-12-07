@@ -46,10 +46,14 @@
   color: var(--color-alert-text);
 }
 
-/* Sur fond orange (AlertTakeover). */
-.clair {
-  background: #fff;
-  color: var(--color-alert-text);
+/* Action d'une alerte (AlertTakeover) : l'orange est réservé aux alertes. */
+.alerte {
+  background: var(--color-alert);
+  color: #fff;
+}
+
+.alerte:hover:not(:disabled) {
+  background: #a8380a;
 }
 
 .spinner {

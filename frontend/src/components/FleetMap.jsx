@@ -70,7 +70,9 @@ function AjusterVue({ zone, cible }) {
       limites = limites ? limites.extend(point) : point.toBounds(1200)
     }
     if (limites) {
-      map.fitBounds(limites, { padding: [16, 16] })
+      // Sans animation : Leaflet 1.9 termine un zoom animé dans un setTimeout que map.remove()
+      // n'annule pas (erreur « _leaflet_pos » si l'on quitte la page juste après l'affichage).
+      map.fitBounds(limites, { padding: [16, 16], animate: false })
       cadre.current = true
     }
   }, [map, zone, cible])
@@ -102,6 +104,7 @@ function ClicCarte({ onClic }) {
  * @param readOnly    désactive les popups et le clic
  * @param hauteur     hauteur CSS de la carte
  * @param label       description pour les lecteurs d'écran
+ * @param legende     affiche la légende (dans la zone, hors zone, zone autorisée) en bas à gauche
  * @param children    contenu superposé à la carte (pastilles…)
  */
 export default function FleetMap({
@@ -114,6 +117,7 @@ export default function FleetMap({
   onClicCarte,
   hauteur = 240,
   label = 'Carte de la flotte',
+  legende = false,
   className,
   children,
 }) {
@@ -194,6 +198,24 @@ export default function FleetMap({
         {mode === 'edit' && !readOnly && <ClicCarte onClic={onClicCarte} />}
       </MapContainer>
       {children && <div className={styles.surcouche}>{children}</div>}
+      {legende && (
+        <ul className={styles.legende} aria-label="Légende de la carte">
+          <li>
+            <span className={styles.pointLegende} aria-hidden="true" />
+            Dans la zone
+          </li>
+          <li>
+            <span className={[styles.pointLegende, styles.pointLegendeAlerte].join(' ')} aria-hidden="true" />
+            Hors zone
+          </li>
+          {zone && (
+            <li>
+              <span className={styles.zoneLegende} aria-hidden="true" />
+              Zone autorisée
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   )
 }

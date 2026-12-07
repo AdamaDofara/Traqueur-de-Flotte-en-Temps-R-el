@@ -1,32 +1,24 @@
-.page {
-  display: grid;
-  gap: 16px;
-}
-
-.titre {
-  font-size: 28px;
-}
-
 .carte {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card-mobile);
-  padding: 20px;
+  max-width: 720px;
   display: grid;
-  gap: 20px;
+  gap: 24px;
+  padding: 28px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
 .identite {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
 }
 
 .avatar {
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   flex: none;
   border-radius: 50%;
   background: var(--conducteur-badge-bg);
@@ -40,27 +32,20 @@
   display: grid;
   justify-items: start;
   gap: 6px;
-  min-width: 0;
 }
 
 .nom {
-  font-family: var(--font-title);
-  font-size: 21px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  font-size: 22px;
 }
 
 .infos {
   display: grid;
-  gap: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
   margin: 0;
-}
-
-.infos > div {
-  display: grid;
-  gap: 2px;
-  padding: 12px 0;
+  padding: 20px 0;
   border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .infos dt {
@@ -72,16 +57,23 @@
 }
 
 .infos dd {
-  margin: 0 0 0 28px;
+  margin: 4px 0 0;
   font-size: 16px;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .vide {
   color: var(--color-text-muted);
+  font-weight: 400;
 }
 
 .erreur {
-  font-size: 14px;
   color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
 }

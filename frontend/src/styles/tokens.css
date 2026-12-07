@@ -17,6 +17,7 @@
   --color-alert: #c2410c;
   --color-alert-bg: #fdeee6;
   --color-alert-text: #9a3412;
+  --color-alert-border: #f6c9b0;
 
   /* États */
   --color-active: #16a34a;
@@ -37,6 +38,8 @@
   --admin-readonly-bg: #f1edff;
   --admin-readonly-border: #d9cffb;
 
+  --conducteur-menu: #0f3b37;
+  --conducteur-menu-active: #1b5751;
   --conducteur-badge-bg: #ddf3ef;
   --conducteur-badge-text: #0f5f58;
 
@@ -48,13 +51,13 @@
   /* Rayons */
   --radius-field: 8px;
   --radius-card: 12px;
-  --radius-card-mobile: 16px;
   --radius-pill: 999px;
 
   /* Divers */
   --tap-min: 44px;
-  --mobile-width: 390px;
-  --bottom-nav-height: 64px;
+  /* Cible PC (1280-1440 px) : menu latéral par rôle + contenu fluide. */
+  --sidebar-width: 248px;
+  --content-padding: 28px;
   --shadow-card: 0 1px 2px rgba(15, 27, 45, 0.06);
   --shadow-raised: 0 8px 24px rgba(15, 27, 45, 0.12);
 }

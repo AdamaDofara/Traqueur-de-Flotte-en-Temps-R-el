@@ -4,6 +4,7 @@ import { messageErreur, statutErreur } from '../api/client.js'
 import { inscrire } from '../api/users.js'
 import { ROLES, espaceDuRole } from '../auth/roles.js'
 import { useAuth } from '../auth/useAuth.js'
+import AuthLayout from '../components/AuthLayout.jsx'
 import Bouton from '../components/ui/Bouton.jsx'
 import Champ from '../components/ui/Champ.jsx'
 import Message from '../components/ui/Message.jsx'
@@ -92,9 +93,10 @@ export default function Inscription() {
   }
 
   return (
-    <main className={styles.page}>
+    <AuthLayout>
       <form className={styles.formulaire} onSubmit={soumettre} noValidate>
         <h1>Créer un compte</h1>
+        <p className={styles.sousTitre}>Un seul compte par adresse e-mail, pour suivre ou gérer une flotte.</p>
 
         {erreurGenerale && <Message type="erreur">{erreurGenerale}</Message>}
 
@@ -180,6 +182,6 @@ export default function Inscription() {
           Déjà un compte ? <Link to="/connexion">Se connecter</Link>
         </p>
       </form>
-    </main>
+    </AuthLayout>
   )
 }

@@ -1,20 +1,15 @@
-.page {
-  min-height: 100svh;
-  display: flex;
-  justify-content: center;
-  padding: 28px 20px 40px;
-}
-
 .formulaire {
-  width: 100%;
-  max-width: var(--mobile-width);
   display: grid;
   gap: 18px;
-  align-content: start;
 }
 
 .formulaire h1 {
-  font-size: 30px;
+  font-size: 34px;
+}
+
+.sousTitre {
+  margin-top: -8px;
+  color: var(--color-text-secondary);
 }
 
 .roles {
@@ -35,7 +30,7 @@
 .choixRoles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .choix {
@@ -52,8 +47,10 @@
 }
 
 .choix span {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 48px;
   border: 1px solid #c9d0d8;
   border-radius: var(--radius-field);
@@ -75,7 +72,7 @@
 .ligne {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .lien {

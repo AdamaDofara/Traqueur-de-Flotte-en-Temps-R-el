@@ -1,23 +1,12 @@
-.page {
-  display: grid;
-  gap: 16px;
-}
-
-.entete {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.entete h1 {
-  font-size: 28px;
-}
-
-.sousTitre {
-  margin-top: 4px;
+.total {
   color: var(--color-text-secondary);
-  font-size: 15px;
+  font-size: 16px;
+}
+
+.total strong {
+  color: var(--color-text);
+  font-family: var(--font-title);
+  font-size: 22px;
 }
 
 .actualiser {
@@ -25,11 +14,14 @@
   place-items: center;
   width: var(--tap-min);
   height: var(--tap-min);
-  flex: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-field);
   background: var(--color-surface);
-  color: var(--color-text-secondary);
+  color: var(--color-text);
+}
+
+.actualiser:hover:not(:disabled) {
+  border-color: #c9d0d8;
 }
 
 .tourne {
@@ -37,84 +29,104 @@
 }
 
 .avertissement {
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-field);
+  background: var(--color-error-bg);
   color: var(--color-error);
-  font-size: 14px;
 }
 
-.liste {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 12px;
-}
-
-.alerte {
-  display: grid;
-  gap: 10px;
-  padding: 16px 18px;
-  background: var(--color-surface);
+.carte {
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-left: 4px solid var(--color-border);
-  border-radius: var(--radius-card-mobile);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
 }
 
-.alerteEnCours {
-  border-left-color: var(--color-alert);
+.defilement {
+  overflow-x: auto;
 }
 
-.ligneHaut {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.tableau th {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tableau td {
+  padding: 14px 24px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.tableau tbody tr + tr td {
+  border-top: 1px solid var(--color-border);
+}
+
+.ligneEnCours td {
+  background: #fff8f4;
+}
+
+.heure {
+  display: block;
+  font-weight: 600;
 }
 
 .jour {
-  font-weight: 600;
-}
-
-.duree {
+  display: block;
   color: var(--color-text-muted);
   font-size: 14px;
 }
 
-.parcours {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.parcours > span {
-  display: grid;
-}
-
-.parcours strong {
-  font-family: var(--font-title);
-  font-size: 19px;
-  font-weight: 600;
-}
-
-.alerteEnCours .parcours > span:last-child strong {
+.dureeEnCours {
   color: var(--color-alert-text);
+  font-weight: 500;
 }
 
-.etiquette {
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.fleche {
-  color: var(--color-text-muted);
-}
-
-.meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.position {
   color: var(--color-text-secondary);
   font-size: 14px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.boutonsPage {
+  display: flex;
+  gap: 8px;
+}
+
+.boutonsPage button {
+  min-height: var(--tap-min);
+  padding: 0 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  font-weight: 500;
+}
+
+.boutonsPage button:disabled {
+  color: var(--color-inactive);
+  background: #f7f8fa;
 }
 
 @keyframes tourner {

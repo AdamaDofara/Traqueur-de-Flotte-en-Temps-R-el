@@ -1,37 +1,43 @@
 .page {
-  max-width: var(--mobile-width);
   min-height: 100svh;
-  margin: 0 auto;
-  padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 24px);
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   background: var(--color-bg);
+}
+
+.principal {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .bandeaux {
   position: sticky;
   top: 0;
-  z-index: 950;
+  z-index: 1000;
   display: grid;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 var(--content-padding);
+  background: var(--color-bg);
 }
 
 .bandeaux:not(:empty) {
-  padding-top: 12px;
+  padding-top: 16px;
+  padding-bottom: 4px;
 }
 
-/* Perte de connexion : sombre et neutre (l'orange est réservé aux alertes). */
 .horsLigne,
 .retour {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 48px;
-  padding: 10px 14px;
+  padding: 10px 18px;
   border-radius: var(--radius-card);
   font-size: 15px;
-  font-weight: 500;
 }
 
+/* Perte de connexion : sombre et neutre (l'orange est réservé aux alertes). */
 .horsLigne {
   background: #0f1b2d;
   color: #fff;
@@ -40,28 +46,23 @@
 .retour {
   background: var(--color-accent-bg);
   color: var(--color-accent-text);
+  font-weight: 500;
 }
 
 .contenu {
-  padding: 24px 20px 0;
+  flex: 1;
+  padding: 24px var(--content-padding) 40px;
 }
 
-.carteAlerte {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card-mobile);
-  background: var(--color-surface);
-}
+/* Sous 768 px, le menu passe au-dessus du contenu. */
+@media (max-width: 767px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
 
-.legendeCarte {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 18px;
-  font-size: 15px;
-  color: var(--color-text-secondary);
-}
-
-.legendeCarte .mono {
-  color: var(--color-text);
+  .bandeaux,
+  .contenu {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }
