@@ -58,7 +58,8 @@ import traqueur_flotte.services.VehiculeService;
                 "spring.jpa.hibernate.ddl-auto=create-drop",
                 "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
                 "spring.jpa.show-sql=false",
-                "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+                "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                "SIMULATEUR_API_KEY=cle-simulateur-test"
         }
 )
 @ActiveProfiles("websocket-demo")

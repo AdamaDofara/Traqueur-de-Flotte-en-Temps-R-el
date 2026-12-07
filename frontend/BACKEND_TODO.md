@@ -30,12 +30,12 @@ SET a.conducteur_id = v.conducteur_id WHERE a.conducteur_id IS NULL;
 |---|---|
 | Erreurs | Toute `ResponseStatusException` renvoie `{ "erreur": "message" }` (`ApiExceptionHandler`), comme `/api/users`. `VehiculeService` renvoie 400 / 404 / 409 avec un message au lieu de 500. Nouveau : 409 « Ce véhicule a déjà un conducteur. Dissociez-le d'abord. » (l'ancien conducteur n'est plus écrasé). JSON illisible ou paramètre invalide → 400 lisible. |
 | Dates | `AlerteResponseDTO.horodatageSortie` / `horodatageEntree` sont des `Instant` : `"2026-03-14T09:26:53Z"`. Colonnes inchangées (UTC). `lireDateUtc` accepte les deux formats. |
+| Vitesse | `PositionGpsMessage.vitesseKmh` (STOMP et `GET /api/flottes/{id}/positions`) et `ConducteurVehiculeDTO.derniereVitesseKmh`. Le simulateur envoie sa vitesse ; sinon le back la calcule entre deux positions (1 à 120 s d'écart), sinon `null`. Le front utilise `vitesseKmh` et calcule seulement si elle manque. |
 
 ## Compensé côté front
 
 | Constat | Ce que fait le front | Évolution souhaitée |
 |---|---|---|
-| Les messages de position n'ont pas de vitesse | Vitesse calculée entre les deux dernières positions (`utils/geo.js → vitesseKmh`) | Champ `vitesseKmh` dans `PositionGpsMessage` |
 | Le back ne garde que la dernière position | Trajet gardé en mémoire, 200 positions max par véhicule (`realtime/trails.js`) | Historique de positions, si besoin d'un tracé après rechargement |
 | `/ws` n'autorise aucune origine | Le proxy Vite réécrit l'en-tête `Origin` (`vite.config.ts`) | `setAllowedOrigins(...)` pour un déploiement sans proxy |
 

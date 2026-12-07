@@ -54,7 +54,8 @@ public class PositionConsultationService {
                         flotteId,
                         vehicule.getDerniereLatitude(),
                         vehicule.getDerniereLongitude(),
-                        vehicule.getDernierePositionRecueA().toString()
+                        vehicule.getDernierePositionRecueA().toString(),
+                        vehicule.getDerniereVitesseKmh()
                 ))
                 .toList();
     }

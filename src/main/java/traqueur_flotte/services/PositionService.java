@@ -1,5 +1,6 @@
 package traqueur_flotte.services;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -17,6 +18,12 @@ import traqueur_flotte.repository.VehiculeRepository;
 @Service
 @Profile("websocket-demo")
 public class PositionService {
+
+    // Au-delà, la vitesse est jugée aberrante (saut GPS) et ignorée.
+    private static final double VITESSE_MAX_KMH = 250;
+    // Écart entre deux positions pour lequel une vitesse calculée a du sens.
+    private static final double ECART_MIN_SECONDES = 1;
+    private static final double ECART_MAX_SECONDES = 120;
 
     private final VehiculeRepository vehiculeRepository;
     private final ZoneFlotteService zoneFlotteService;
@@ -71,7 +78,9 @@ public class PositionService {
         }
 
         Instant recueA = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        vehicule.enregistrerPosition(demande.latitude(), demande.longitude(), recueA);
+        // Calculée avant enregistrerPosition, qui remplace la position précédente.
+        Double vitesseKmh = vitesse(demande, vehicule, recueA);
+        vehicule.enregistrerPosition(demande.latitude(), demande.longitude(), recueA, vitesseKmh);
 
         zoneFlotteService.traiterPosition(
                 vehicule, flotte, demande.latitude(), demande.longitude(), recueA
@@ -82,9 +91,44 @@ public class PositionService {
                 flotte.getId(),
                 demande.latitude(),
                 demande.longitude(),
-                recueA.toString()
+                recueA.toString(),
+                vitesseKmh
         );
         return new PositionTraitee(message, conducteur.getId());
+    }
+
+    /**
+     * Vitesse fournie (simulateur, GPS) si elle est plausible ; sinon calculée depuis la position
+     * précédente quand l'écart de temps le permet ; sinon inconnue (null).
+     */
+    static Double vitesse(PositionGpsRequest demande, Vehicule vehicule, Instant recueA) {
+        Double fournie = demande.vitesseKmh();
+        if (fournie != null && Double.isFinite(fournie)
+                && fournie >= 0 && fournie <= VITESSE_MAX_KMH) {
+            return arrondir(fournie);
+        }
+
+        Instant precedente = vehicule.getDernierePositionRecueA();
+        if (precedente == null || vehicule.getDerniereLatitude() == null
+                || vehicule.getDerniereLongitude() == null) {
+            return null;
+        }
+
+        double secondes = Duration.between(precedente, recueA).toMillis() / 1000.0;
+        if (secondes < ECART_MIN_SECONDES || secondes > ECART_MAX_SECONDES) {
+            return null;
+        }
+
+        double metres = Geo.distanceMetres(
+                vehicule.getDerniereLatitude(), vehicule.getDerniereLongitude(),
+                demande.latitude(), demande.longitude()
+        );
+        double calculee = metres / secondes * 3.6;
+        return calculee <= VITESSE_MAX_KMH ? arrondir(calculee) : null;
+    }
+
+    private static double arrondir(double kmh) {
+        return Math.round(kmh * 10) / 10.0;
     }
 
     private void verifierCoordonnee(Double valeur, double min, double max, String nom) {

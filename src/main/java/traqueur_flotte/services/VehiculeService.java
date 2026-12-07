@@ -197,7 +197,8 @@ public class VehiculeService {
                 flotte == null ? null : flotte.getRayonMetres(),
                 vehicule.getDerniereLatitude(),
                 vehicule.getDerniereLongitude(),
-                recueA == null ? null : recueA.toString()
+                recueA == null ? null : recueA.toString(),
+                vehicule.getDerniereVitesseKmh()
         );
     }
 

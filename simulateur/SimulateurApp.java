@@ -49,6 +49,7 @@ public class SimulateurApp {
         int ticksPhase = 0;
         int dureeDansZone = 15 + RANDOM.nextInt(15);
         int dureeDehors = 5 + RANDOM.nextInt(5);
+        double vitesse; // m/s, vitesse du dernier tick (envoyée en km/h)
 
         VehiculeSim(long id, Zone zone, boolean demo) {
             this.id = id;
@@ -69,7 +70,7 @@ public class SimulateurApp {
 
         void avancer() {
             double dist = distanceCentre();
-            double vitesse = 8 + RANDOM.nextDouble() * 6; // ~30 à 50 km/h
+            vitesse = 8 + RANDOM.nextDouble() * 6; // ~30 à 50 km/h
             double virageMax = Math.toRadians(25);
             double cibleCap = cap;
 
@@ -212,8 +213,8 @@ public class SimulateurApp {
             v.avancer();
             if (json.length() > 1) json.append(',');
             json.append(String.format(Locale.ROOT,
-                    "{\"vehiculeId\":%d,\"latitude\":%.6f,\"longitude\":%.6f,\"timestamp\":\"%s\"}",
-                    v.id, v.lat, v.lon, timestamp));
+                    "{\"vehiculeId\":%d,\"latitude\":%.6f,\"longitude\":%.6f,\"vitesseKmh\":%.1f,\"timestamp\":\"%s\"}",
+                    v.id, v.lat, v.lon, v.vitesse * 3.6, timestamp));
         }
         json.append(']');
         System.out.println("POST " + ROUTE_POSITIONS + " -> " + json);

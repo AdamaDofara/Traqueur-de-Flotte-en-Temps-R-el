@@ -1,6 +1,7 @@
 package traqueur_flotte;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
@@ -8,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -20,6 +22,8 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import traqueur_flotte.DTO.PositionGpsMessage;
+import traqueur_flotte.DTO.PositionGpsRequest;
 import traqueur_flotte.DTO.UserResponseDTO;
 import traqueur_flotte.model.Alerte;
 import traqueur_flotte.model.Flotte;
@@ -32,6 +36,7 @@ import traqueur_flotte.repository.FlotteRepository;
 import traqueur_flotte.repository.UserRepository;
 import traqueur_flotte.repository.VehiculeRepository;
 import traqueur_flotte.security.JwtService;
+import traqueur_flotte.services.PositionService;
 
 /**
  * Routes de gestion (véhicules, flottes, alertes, comptes) : codes HTTP et messages d'erreur.
@@ -47,7 +52,8 @@ import traqueur_flotte.security.JwtService;
                 "spring.jpa.hibernate.ddl-auto=create-drop",
                 "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
                 "spring.jpa.show-sql=false",
-                "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+                "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                "SIMULATEUR_API_KEY=cle-simulateur-test"
         }
 )
 @ActiveProfiles("websocket-demo")
@@ -69,6 +75,9 @@ class GestionIntegrationTest {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private PositionService positionService;
 
     @MockitoBean(name = "brokerMessagingTemplate", enforceOverride = true)
     private SimpMessagingTemplate messagerie;
@@ -252,7 +261,81 @@ class GestionIntegrationTest {
         assertTrue(alertesFlotte.contains("\"horodatageSortie\":\"2026-03-14T09:26:53Z\""), alertesFlotte);
     }
 
+    // ---------------------------------------------------------------- ③ vitesse
+
+    @Test
+    void vitesseFournieEstDiffuseeEtConservee() throws Exception {
+        PositionGpsMessage message = positionService.preparerPositionSimulee(
+                new PositionGpsRequest(vehicule.getId(), 48.1, 2.1, 42.46)
+        ).message();
+        assertEquals(42.5, message.vitesseKmh());
+        assertEquals(42.5, vehiculeRepository.findById(vehicule.getId()).orElseThrow().getDerniereVitesseKmh());
+
+        String vehiculeConducteur = appeler("GET", "/api/vehicules/conducteur/" + conducteur.getId(),
+                creerJeton(conducteur), null).body();
+        assertTrue(vehiculeConducteur.contains("\"derniereVitesseKmh\":42.5"), vehiculeConducteur);
+
+        String positions = appeler("GET", "/api/flottes/" + flotte.getId() + "/positions",
+                creerJeton(gestionnaire), null).body();
+        assertTrue(positions.contains("\"vitesseKmh\":42.5"), positions);
+    }
+
+    @Test
+    void simulateurTransmetSaVitesse() throws Exception {
+        // Format exact envoyé par simulateur/SimulateurApp.java.
+        String lot = "[{\"vehiculeId\":" + vehicule.getId()
+                + ",\"latitude\":48.100000,\"longitude\":2.100000,\"vitesseKmh\":41.3,"
+                + "\"timestamp\":\"2026-12-01T19:32:20Z\"}]";
+
+        HttpResponse<String> sansCle = appeler("POST", "/api/simulateur/positions", null, lot);
+        assertEquals(401, sansCle.statusCode());
+
+        HttpRequest requete = HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + "/api/simulateur/positions"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .header("X-Simulateur-Key", "cle-simulateur-test")
+                .POST(HttpRequest.BodyPublishers.ofString(lot))
+                .build();
+        HttpResponse<String> reponse = httpClient.send(requete, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, reponse.statusCode());
+        assertTrue(reponse.body().contains("\"accepte\":true"), reponse.body());
+        assertEquals(41.3, vehiculeRepository.findById(vehicule.getId()).orElseThrow().getDerniereVitesseKmh());
+    }
+
+    @Test
+    void vitesseCalculeeQuandElleManqueOuEstAberrante() {
+        // 100 m vers le nord en 10 s : 36 km/h (un peu moins, le temps du test s'ajoute à l'écart).
+        placerPositionPrecedente(48.1, 2.1, 10);
+        Double calculee = positionService.preparerPositionSimulee(
+                new PositionGpsRequest(vehicule.getId(), 48.1 + 100 / 111_195.0, 2.1)
+        ).message().vitesseKmh();
+        assertVitesseProcheDe36(calculee);
+
+        placerPositionPrecedente(48.1, 2.1, 10);
+        Double corrigee = positionService.preparerPositionSimulee(
+                new PositionGpsRequest(vehicule.getId(), 48.1 + 100 / 111_195.0, 2.1, 900.0)
+        ).message().vitesseKmh();
+        assertVitesseProcheDe36(corrigee);
+
+        placerPositionPrecedente(48.1, 2.1, 600);
+        assertNull(positionService.preparerPositionSimulee(
+                new PositionGpsRequest(vehicule.getId(), 48.1 + 100 / 111_195.0, 2.1)
+        ).message().vitesseKmh());
+    }
+
     // ---------------------------------------------------------------- outils
+
+    private static void assertVitesseProcheDe36(Double vitesseKmh) {
+        assertTrue(vitesseKmh != null && vitesseKmh > 28 && vitesseKmh <= 36.1, "Vitesse : " + vitesseKmh);
+    }
+
+    private void placerPositionPrecedente(double latitude, double longitude, long ilYaSecondes) {
+        Vehicule enBase = vehiculeRepository.findById(vehicule.getId()).orElseThrow();
+        enBase.enregistrerPosition(latitude, longitude, Instant.now().minusSeconds(ilYaSecondes), null);
+        vehiculeRepository.save(enBase);
+    }
 
     private void assertErreur(HttpResponse<String> reponse, String message) {
         String attendu = "{\"erreur\":\"" + message.replace("\"", "\\\"") + "\"}";

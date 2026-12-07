@@ -60,7 +60,10 @@ public class SimulateurController {
             PositionTraitee position;
             try {
                 position = positionService.preparerPositionSimulee(
-                        new PositionGpsRequest(point.vehiculeId(), point.latitude(), point.longitude())
+                        new PositionGpsRequest(
+                                point.vehiculeId(), point.latitude(), point.longitude(),
+                                point.vitesseKmh()
+                        )
                 );
             } catch (IllegalArgumentException exception) {
                 resultats.add(new ResultatPosition(index, point.vehiculeId(), false,
@@ -88,9 +91,10 @@ public class SimulateurController {
     }
 
     // L'heure d'émission est acceptée. Le backend garde son heure de réception
-    // pour les positions et les alertes.
+    // pour les positions et les alertes. vitesseKmh est facultative.
     public record PositionSimulee(
-            Long vehiculeId, Double latitude, Double longitude, String timestamp
+            Long vehiculeId, Double latitude, Double longitude, String timestamp,
+            Double vitesseKmh
     ) {
     }
 

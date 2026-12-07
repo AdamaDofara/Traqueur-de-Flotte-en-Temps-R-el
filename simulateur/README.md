@@ -51,12 +51,12 @@ POST /app/positions
 Content-Type: application/json
 
 [
-  { "vehiculeId": 1, "latitude": 49.4171, "longitude": 2.8264, "timestamp": "2026-12-01T19:32:20Z" },
-  { "vehiculeId": 2, "latitude": 49.4180, "longitude": 2.8250, "timestamp": "2026-12-01T19:32:20Z" }
+  { "vehiculeId": 1, "latitude": 49.4171, "longitude": 2.8264, "vitesseKmh": 41.3, "timestamp": "2026-12-01T19:32:20Z" },
+  { "vehiculeId": 2, "latitude": 49.4180, "longitude": 2.8250, "vitesseKmh": 72.9, "timestamp": "2026-12-01T19:32:20Z" }
 ]
 ```
 
-Le timestamp est en UTC (ISO 8601), identique pour tous les véhicules d'un même envoi. Une réponse HTTP non 2xx est affichée dans la console, sans interrompre le simulateur.
+Le timestamp est en UTC (ISO 8601), identique pour tous les véhicules d'un même envoi. `vitesseKmh` (facultative) est la vitesse du dernier tick ; le back la diffuse dans `PositionGpsMessage.vitesseKmh`. Une réponse HTTP non 2xx est affichée dans la console, sans interrompre le simulateur.
 
 ## Modèle de déplacement
 

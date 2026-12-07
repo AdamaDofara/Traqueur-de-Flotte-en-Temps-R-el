@@ -19,7 +19,8 @@ function etatInitial(vehiculeId, positionInitiale) {
  * Temps réel du conducteur connecté.
  *
  * Topics (réservés au conducteur lui-même) :
- *   /topic/conducteur/{conducteurId}/positions → PositionGpsMessage { vehiculeId, flotteId, latitude, longitude, recueA }
+ *   /topic/conducteur/{conducteurId}/positions → PositionGpsMessage { vehiculeId, flotteId, latitude, longitude, recueA, vitesseKmh }
+ *     (vitesseKmh : km/h, null si le back ne la connaît pas)
  *   /topic/conducteur/{conducteurId}/alertes   → AlerteNotificationDTO { alerteId, type: OUVERTE|RAPPEL|CLOTUREE, … }
  *
  * @param options.positionInitiale dernière position connue (début du trajet)

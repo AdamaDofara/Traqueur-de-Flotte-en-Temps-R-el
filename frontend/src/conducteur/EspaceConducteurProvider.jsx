@@ -20,7 +20,11 @@ export default function EspaceConducteurProvider({ children }) {
   const alerteActive = alerte && alerte.type !== 'CLOTUREE' ? alerte : null
   const horsZoneCalcule = estHorsZone(position, zone)
   const horsZone = alerteActive ? true : horsZoneCalcule
-  const vitesse = useMemo(() => vitesseKmh(trajet), [trajet])
+  // Vitesse envoyée par le back ; à défaut, calculée entre les deux dernières positions.
+  const vitesse = useMemo(
+    () => (Number.isFinite(position?.vitesseKmh) ? position.vitesseKmh : vitesseKmh(trajet)),
+    [position, trajet],
+  )
 
   // Ouverture ou clôture d'une alerte : l'historique est relu depuis le back.
   const dernierEvenement = useRef(null)

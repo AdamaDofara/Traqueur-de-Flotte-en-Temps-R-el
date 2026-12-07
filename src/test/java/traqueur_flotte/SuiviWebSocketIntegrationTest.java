@@ -218,8 +218,8 @@ class SuiviWebSocketIntegrationTest {
         envoyerPosition(session, 48.101, 2.101);
         verifierPosition(positions, 48.101, 2.101);
 
-        envoyerPosition(session, 48.102, 2.102);
-        verifierPosition(positions, 48.102, 2.102);
+        envoyerPosition(session, 48.102, 2.102, 37.0);
+        assertEquals(37.0, verifierPosition(positions, 48.102, 2.102).vitesseKmh());
     }
 
     @Test
@@ -365,17 +365,23 @@ class SuiviWebSocketIntegrationTest {
     }
 
     private void envoyerPosition(StompSession session, double latitude, double longitude) {
+        envoyerPosition(session, latitude, longitude, null);
+    }
+
+    private void envoyerPosition(
+            StompSession session, double latitude, double longitude, Double vitesseKmh
+    ) {
         StompHeaders headers = new StompHeaders();
         headers.setDestination("/app/positions");
         headers.setContentType(MimeTypeUtils.APPLICATION_JSON);
 
         byte[] corps = json.writeValueAsBytes(
-                new PositionGpsRequest(vehicule.getId(), latitude, longitude)
+                new PositionGpsRequest(vehicule.getId(), latitude, longitude, vitesseKmh)
         );
         session.send(headers, corps);
     }
 
-    private void verifierPosition(
+    private PositionGpsMessage verifierPosition(
             BlockingQueue<byte[]> positions, double latitude, double longitude
     ) throws InterruptedException {
         PositionGpsMessage position = lireMessage(positions, PositionGpsMessage.class);
@@ -385,6 +391,7 @@ class SuiviWebSocketIntegrationTest {
         assertEquals(latitude, position.latitude(), 0.000001);
         assertEquals(longitude, position.longitude(), 0.000001);
         assertNotNull(position.recueA());
+        return position;
     }
 
     private <T> T lireMessage(BlockingQueue<byte[]> messages, Class<T> type)

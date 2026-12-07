@@ -17,6 +17,7 @@ export function useTempsReelConducteur(conducteurId, vehicule) {
       latitude: vehicule.derniereLatitude,
       longitude: vehicule.derniereLongitude,
       recueA: vehicule.dernierePositionRecueA,
+      vitesseKmh: vehicule.derniereVitesseKmh ?? null,
     }
   }, [vehicule])
 

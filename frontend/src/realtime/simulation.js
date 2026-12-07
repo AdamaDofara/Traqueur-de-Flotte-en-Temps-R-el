@@ -77,7 +77,14 @@ function creerVehicule({ id, flotteId, zone, depart, demo }) {
       const d = vitesse * (TICK_MS / 1000)
       latitude += (d * Math.cos(cap)) / METRES_PAR_DEGRE
       longitude += (d * Math.sin(cap)) / (METRES_PAR_DEGRE * Math.cos((latitude * Math.PI) / 180))
-      return { vehiculeId: id, flotteId, latitude, longitude, recueA: new Date().toISOString() }
+      return {
+        vehiculeId: id,
+        flotteId,
+        latitude,
+        longitude,
+        recueA: new Date().toISOString(),
+        vitesseKmh: Math.round(vitesse * 36) / 10,
+      }
     },
   }
 }

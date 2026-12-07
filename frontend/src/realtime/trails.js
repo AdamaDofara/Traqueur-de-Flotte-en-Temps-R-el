@@ -1,6 +1,6 @@
 // Historique des positions, gardé en mémoire côté front (le back ne garde que la dernière).
 // Structure : Map<vehiculeId, Position[]>, du plus ancien au plus récent.
-// Position = PositionGpsMessage { vehiculeId, flotteId, latitude, longitude, recueA }.
+// Position = PositionGpsMessage { vehiculeId, flotteId, latitude, longitude, recueA, vitesseKmh }.
 
 export const MAX_POSITIONS_PAR_VEHICULE = 200
 
