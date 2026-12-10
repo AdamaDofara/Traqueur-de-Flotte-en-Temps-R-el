@@ -26,6 +26,7 @@ public class SimulateurApp {
 
     static final String BASE_URL_DEFAUT = "http://127.0.0.1:8080";
     static final String ROUTE_POSITIONS = "/api/simulateur/positions";
+    static final String ROUTE_VEHICULES = "/api/simulateur/vehicules";
     static final int REFRESH_SECONDES = 30;
     static final int TICK_SECONDES = 3;
     static final double METRES_PAR_DEGRE = 111_320.0;
@@ -49,6 +50,7 @@ public class SimulateurApp {
         int ticksPhase = 0;
         int dureeDansZone = 15 + RANDOM.nextInt(15);
         int dureeDehors = 5 + RANDOM.nextInt(5);
+        double vitesse; // m/s, vitesse du dernier tick (envoyée en km/h)
 
         VehiculeSim(long id, Zone zone, boolean demo) {
             this.id = id;
@@ -69,7 +71,7 @@ public class SimulateurApp {
 
         void avancer() {
             double dist = distanceCentre();
-            double vitesse = 8 + RANDOM.nextDouble() * 6; // ~30 à 50 km/h
+            vitesse = 8 + RANDOM.nextDouble() * 6; // ~30 à 50 km/h
             double virageMax = Math.toRadians(25);
             double cibleCap = cap;
 
@@ -166,36 +168,31 @@ public class SimulateurApp {
     void rafraichir() throws Exception {
         Set<Long> actifs = new HashSet<>();
         int index = 0;
-        for (Object f : listeJson(get("/flottes"))) {
-            Map<?, ?> flotte = (Map<?, ?>) f;
-            Object lat = flotte.get("centreLatitude");
-            Object lon = flotte.get("centreLongitude");
-            Object rayon = flotte.get("rayonMetres");
+        // Le back ne renvoie que les véhicules actifs, avec un conducteur, dans une flotte qui a une zone.
+        for (Object v : listeJson(get(ROUTE_VEHICULES))) {
+            Map<?, ?> vehicule = (Map<?, ?>) v;
+            Object lat = vehicule.get("centreLatitude");
+            Object lon = vehicule.get("centreLongitude");
+            Object rayon = vehicule.get("rayonMetres");
             if (!(lat instanceof Double) || !(lon instanceof Double) || !(rayon instanceof Double)) {
-                System.err.println("Flotte " + flotte.get("id") + " sans zone, ignorée.");
+                System.err.println("Véhicule " + vehicule.get("vehiculeId") + " sans zone, ignoré.");
                 continue;
             }
             Zone zone = new Zone((Double) lat, (Double) lon, (Double) rayon);
             if (!Double.isFinite(zone.lat()) || Math.abs(zone.lat()) >= 90
                     || !Double.isFinite(zone.lon()) || Math.abs(zone.lon()) > 180
                     || !Double.isFinite(zone.rayon()) || zone.rayon() <= 0) {
-                System.err.println("Zone invalide pour la flotte " + flotte.get("id"));
+                System.err.println("Zone invalide pour la flotte " + vehicule.get("flotteId"));
                 continue;
             }
-            long flotteId = ((Double) flotte.get("id")).longValue();
 
-            for (Object v : listeJson(get("/api/vehicules/flotte/" + flotteId))) {
-                Map<?, ?> vehicule = (Map<?, ?>) v;
-                // Le backend met à jour actif lors des affectations et dissociations.
-                if (!Boolean.TRUE.equals(vehicule.get("actif"))) continue;
-                long id = ((Double) vehicule.get("id")).longValue();
-                actifs.add(id);
-                boolean demo = index++ % DEMO_MODULO == 0;
-                vehicules.computeIfAbsent(id, k -> {
-                    System.out.println("Véhicule " + k + " simulé" + (demo ? " (démo hors zone)" : ""));
-                    return new VehiculeSim(k, zone, demo);
-                });
-            }
+            long id = ((Double) vehicule.get("vehiculeId")).longValue();
+            actifs.add(id);
+            boolean demo = index++ % DEMO_MODULO == 0;
+            vehicules.computeIfAbsent(id, k -> {
+                System.out.println("Véhicule " + k + " simulé" + (demo ? " (démo hors zone)" : ""));
+                return new VehiculeSim(k, zone, demo);
+            });
         }
         vehicules.keySet().removeIf(id -> {
             boolean retire = !actifs.contains(id);
@@ -212,8 +209,8 @@ public class SimulateurApp {
             v.avancer();
             if (json.length() > 1) json.append(',');
             json.append(String.format(Locale.ROOT,
-                    "{\"vehiculeId\":%d,\"latitude\":%.6f,\"longitude\":%.6f,\"timestamp\":\"%s\"}",
-                    v.id, v.lat, v.lon, timestamp));
+                    "{\"vehiculeId\":%d,\"latitude\":%.6f,\"longitude\":%.6f,\"vitesseKmh\":%.1f,\"timestamp\":\"%s\"}",
+                    v.id, v.lat, v.lon, v.vitesse * 3.6, timestamp));
         }
         json.append(']');
         System.out.println("POST " + ROUTE_POSITIONS + " -> " + json);
@@ -244,6 +241,7 @@ public class SimulateurApp {
         HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + chemin))
                 .timeout(Duration.ofSeconds(5))
                 .header("Accept", "application/json")
+                .header("X-Simulateur-Key", cleApi)
                 .GET().build();
         HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
         if (resp.statusCode() / 100 != 2) {

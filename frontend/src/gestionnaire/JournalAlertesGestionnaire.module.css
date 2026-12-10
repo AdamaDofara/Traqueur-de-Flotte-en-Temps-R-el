@@ -1,0 +1,84 @@
+.page {
+  min-height: 100vh;
+  padding: clamp(16px, 3vw, 36px);
+  background: #f3f5f8;
+  color: #0f1b2d;
+}
+
+.navigation, .entete, .filtres, .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.entete {
+  justify-content: space-between;
+  margin: 24px 0;
+}
+
+.entete h1, .entete p {
+  margin: 0;
+}
+
+.entete p {
+  margin-top: 6px;
+}
+
+.filtres {
+  margin-bottom: 16px;
+}
+
+.filtres label {
+  display: grid;
+  gap: 6px;
+}
+
+.page button, .filtres select {
+  padding: 8px 12px;
+  border: 1px solid #b9c9dd;
+  border-radius: 8px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+.page button:disabled {
+  opacity: .55;
+}
+
+.tableau {
+  overflow-x: auto;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.tableau table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tableau caption, .tableau th, .tableau td {
+  padding: 12px;
+  text-align: left;
+}
+
+.tableau thead, .tableau tbody tr {
+  border-top: 1px solid #dce3ed;
+}
+
+.pagination {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.cloturee, .ouverte {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.cloturee { background: #e3f5e9; color: #14532d; }
+.ouverte { background: #fff0dd; color: #9a3412; }

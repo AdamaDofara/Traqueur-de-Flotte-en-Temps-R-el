@@ -16,21 +16,26 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import traqueur_flotte.DTO.ApiMessageResponse;
 import traqueur_flotte.DTO.ApiErrorResponse;
 import traqueur_flotte.DTO.AuthResponse;
 import traqueur_flotte.DTO.ChangePasswordRequest;
+import traqueur_flotte.DTO.ConducteurRechercheDTO;
+import traqueur_flotte.DTO.EtatCompteRequest;
 import traqueur_flotte.DTO.ForgotPasswordRequest;
 import traqueur_flotte.DTO.LoginRequest;
 import traqueur_flotte.DTO.RegisterRequest;
@@ -38,7 +43,10 @@ import traqueur_flotte.DTO.ResetPasswordRequest;
 import traqueur_flotte.DTO.UpdateProfilRequest;
 import traqueur_flotte.DTO.UserDTO;
 import traqueur_flotte.DTO.UserResponseDTO;
+import traqueur_flotte.model.Role;
+import traqueur_flotte.model.User;
 import traqueur_flotte.security.JwtService;
+import traqueur_flotte.security.UtilisateurConnecte;
 import traqueur_flotte.services.UserApiException;
 import traqueur_flotte.services.UserService;
 
@@ -54,11 +62,16 @@ public class UserController {
 
     private final UserService userService;
     private final JwtService jwtService;
+    private final UtilisateurConnecte utilisateurConnecte;
 
     /** Construit le contrôleur avec les services utilisateur et JWT. */
-    public UserController(UserService userService, JwtService jwtService) {
+    public UserController(
+            UserService userService,
+            JwtService jwtService,
+            UtilisateurConnecte utilisateurConnecte) {
         this.userService = userService;
         this.jwtService = jwtService;
+        this.utilisateurConnecte = utilisateurConnecte;
     }
 
         /** Crée un compte utilisateur et retourne son profil sans secret. */
@@ -123,11 +136,17 @@ public class UserController {
         return ResponseEntity.ok(new ApiMessageResponse("Le mot de passe a été réinitialisé."));
     }
 
-    /** Retourne la liste historique des utilisateurs, sans valeurs de mot de passe. */
-    @Operation(summary = "Lister les utilisateurs", description = "Route historique conservée pour compatibilité; le DTO de réponse ne contient pas de mot de passe.")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Liste retournée")})
+    /** Retourne la liste des utilisateurs (administrateur), sans valeurs de mot de passe. */
+    @Operation(summary = "Lister les utilisateurs (administrateur)", description = "Le DTO de réponse ne contient pas de mot de passe ; actif indique l'état du compte.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Liste retournée"),
+        @ApiResponse(responseCode = "401", description = "Authentification requise"),
+        @ApiResponse(responseCode = "403", description = "Réservé à l'administrateur", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
     @GetMapping
-    public ResponseEntity<List<UserDTO>> getAllUsers() {
+    public ResponseEntity<List<UserDTO>> getAllUsers(@AuthenticationPrincipal Jwt jwt) {
+        utilisateurConnecte.exigerRole(jwt, Role.ADMINISTRATEUR);
         return ResponseEntity.ok(userService.getAllUsers());
     }
 
@@ -144,8 +163,8 @@ public class UserController {
     @GetMapping("/{id}")
         public ResponseEntity<UserResponseDTO> getUserById(
             @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @AuthenticationPrincipal Jwt jwt) {
+        verifierAcces(id, jwt);
         return ResponseEntity.ok(userService.getProfilById(id));
     }
 
@@ -164,8 +183,8 @@ public class UserController {
     public ResponseEntity<UserResponseDTO> modifierProfil(
             @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
             @RequestBody UpdateProfilRequest request,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @AuthenticationPrincipal Jwt jwt) {
+        verifierAcces(id, jwt);
         return ResponseEntity.ok(userService.modifierProfil(id, request));
     }
 
@@ -183,43 +202,81 @@ public class UserController {
     public ResponseEntity<ApiMessageResponse> changerMotDePasse(
             @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
             @RequestBody ChangePasswordRequest request,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @AuthenticationPrincipal Jwt jwt) {
+        verifierAcces(id, jwt);
         userService.changerMotDePasse(id, request);
         return ResponseEntity.ok(new ApiMessageResponse("Le mot de passe a été modifié."));
     }
 
         /** Supprime le compte courant; le client devra supprimer le JWT. */
-        @Operation(summary = "UC08 - Supprimer son compte", description = "Supprime le compte et ses flottes associées. Le client doit ensuite supprimer le JWT, qui reste valable jusqu'à expiration.")
+        @Operation(summary = "UC08 - Supprimer un compte (soi-même ou administrateur)", description = "Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés. Conducteur : son véhicule est dissocié. Le client doit ensuite supprimer le JWT.")
         @SecurityRequirement(name = "bearerAuth")
         @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Compte supprimé"),
             @ApiResponse(responseCode = "401", description = "Authentification requise", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "Suppression d'un autre compte interdite", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Suppression d'un autre compte interdite (sauf administrateur)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
         })
         @DeleteMapping("/{id}")
     public ResponseEntity<Void> supprimerCompte(
-            @Parameter(description = "Identifiant de l'utilisateur connecté", example = "42") @PathVariable Long id,
-            Authentication authentication) {
-        verifierAcces(id, authentication);
+            @Parameter(description = "Identifiant du compte à supprimer", example = "42") @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        User utilisateur = utilisateurConnecte.exiger(jwt);
+        boolean soiMeme = utilisateur.getId().equals(id);
+        if (!soiMeme && utilisateur.getRole() != Role.ADMINISTRATEUR) {
+            throw new UserApiException(HttpStatus.FORBIDDEN, "Suppression d'un autre compte interdite.");
+        }
         userService.supprimerCompte(id);
-        SecurityContextHolder.clearContext();
+        if (soiMeme) {
+            SecurityContextHolder.clearContext();
+        }
         return ResponseEntity.noContent().build();
     }
 
-    /** Vérifie que l'appelant possède bien le profil demandé. */
-    private void verifierAcces(Long id, Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new UserApiException(HttpStatus.UNAUTHORIZED, "Authentification requise.");
-        }
-        Long userId;
-        try {
-            userId = Long.valueOf(authentication.getName());
-        } catch (NumberFormatException exception) {
-            throw new UserApiException(HttpStatus.UNAUTHORIZED, "Le sujet du JWT est invalide.");
-        }
-        if (!id.equals(userId)) {
+    /** Recherche un compte conducteur par e-mail, pour l'associer à un véhicule. */
+    @Operation(summary = "Rechercher un compte conducteur par e-mail (gestionnaire ou administrateur)",
+            description = "Correspondance exacte, sans tenir compte de la casse. 404 si aucun compte CONDUCTEUR n'a cet e-mail.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Conducteur trouvé", content = @Content(schema = @Schema(implementation = ConducteurRechercheDTO.class))),
+        @ApiResponse(responseCode = "400", description = "E-mail manquant", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+        @ApiResponse(responseCode = "401", description = "Authentification requise"),
+        @ApiResponse(responseCode = "403", description = "Rôle non autorisé", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Aucun compte conducteur avec cet e-mail", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @GetMapping("/conducteurs")
+    public ConducteurRechercheDTO rechercherConducteur(
+            @Parameter(description = "E-mail du compte conducteur", example = "thomas.leroy@example.com")
+            @RequestParam(required = false) String email,
+            @AuthenticationPrincipal Jwt jwt) {
+        utilisateurConnecte.exigerRole(jwt, Role.GESTIONNAIRE, Role.ADMINISTRATEUR);
+        return userService.rechercherConducteur(email);
+    }
+
+    /** Active ou désactive un compte (administrateur, jamais son propre compte). */
+    @Operation(summary = "Activer ou désactiver un compte (administrateur)",
+            description = "Corps : {\"actif\": true|false}. Un compte désactivé ne peut plus se connecter.")
+    @SecurityRequirement(name = "bearerAuth")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Nouvel état du compte", content = @Content(schema = @Schema(implementation = UserResponseDTO.class))),
+        @ApiResponse(responseCode = "400", description = "Champ actif manquant", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+        @ApiResponse(responseCode = "401", description = "Authentification requise"),
+        @ApiResponse(responseCode = "403", description = "Pas administrateur, ou son propre compte", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PatchMapping("/{id}/actif")
+    public UserResponseDTO changerEtatCompte(
+            @PathVariable Long id,
+            @RequestBody(required = false) EtatCompteRequest request,
+            @AuthenticationPrincipal Jwt jwt) {
+        User administrateur = utilisateurConnecte.exigerRole(jwt, Role.ADMINISTRATEUR);
+        return userService.changerEtatCompte(id, request == null ? null : request.actif(), administrateur);
+    }
+
+    /** Vérifie que l'appelant (compte actif, lu dans le JWT) possède bien le profil demandé. */
+    private void verifierAcces(Long id, Jwt jwt) {
+        User utilisateur = utilisateurConnecte.exiger(jwt);
+        if (!id.equals(utilisateur.getId())) {
             throw new UserApiException(HttpStatus.FORBIDDEN, "Accès interdit à ce profil.");
         }
     }

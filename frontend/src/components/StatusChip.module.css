@@ -1,0 +1,97 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.petite {
+  min-height: 24px;
+  padding: 2px 10px;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.point {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.dans-zone {
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
+}
+
+.hors-zone,
+.en-cours {
+  background: var(--color-alert-bg);
+  color: var(--color-alert-text);
+}
+
+.sans-zone {
+  background: #eef1f4;
+  color: var(--color-text-secondary);
+}
+
+.non-suivi {
+  background: #eef1f4;
+  color: var(--color-text-secondary);
+}
+
+.non-suivi .point {
+  background: var(--color-inactive);
+}
+
+.en-direct,
+.reconnexion,
+.hors-ligne {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card);
+}
+
+.en-direct .point {
+  background: var(--color-active);
+}
+
+/* L'orange est réservé aux alertes : la reconnexion clignote en gris. */
+.reconnexion .point {
+  background: var(--color-inactive);
+  animation: clignoter 1.2s ease-in-out infinite;
+}
+
+.hors-ligne .point {
+  background: var(--color-inactive);
+}
+
+.conducteur {
+  background: var(--conducteur-badge-bg);
+  color: var(--conducteur-badge-text);
+}
+
+.gestionnaire {
+  background: var(--gestion-badge-bg);
+  color: var(--gestion-badge-text);
+}
+
+.administrateur {
+  background: var(--admin-badge-bg);
+  color: var(--admin-badge-text);
+}
+
+@keyframes clignoter {
+  50% {
+    opacity: 0.3;
+  }
+}

@@ -25,6 +25,9 @@ public class UserDTO {
     @Schema(description = "Rôle", example = "GESTIONNAIRE")
     private Role role;
 
+    /** Compte actif (false = désactivé par un administrateur). */
+    private boolean actif;
+
     public UserDTO() {}
 
     /** Retourne l'identifiant utilisateur. */
@@ -95,5 +98,13 @@ public class UserDTO {
     /** Définit le rôle. */
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public boolean isActif() {
+        return actif;
+    }
+
+    public void setActif(boolean actif) {
+        this.actif = actif;
     }
 }

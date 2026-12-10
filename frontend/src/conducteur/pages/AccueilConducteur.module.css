@@ -1,0 +1,190 @@
+.message {
+  margin-bottom: 20px;
+}
+
+.indice {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.rangee {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.carte {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+/* Panneau blanc de 340 px : statut, véhicule, dernières alertes. */
+.panneau {
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.bloc {
+  display: grid;
+  gap: 16px;
+  padding: 22px 24px;
+}
+
+.bloc + .bloc {
+  border-top: 1px solid var(--color-border);
+}
+
+.blocEntete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.blocTitre {
+  font-size: 17px;
+}
+
+.statut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-accent-text);
+  font-family: var(--font-title);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.statut svg {
+  flex: none;
+}
+
+.statutAlerte {
+  color: var(--color-alert-text);
+}
+
+.statutAttente {
+  color: var(--color-text-secondary);
+}
+
+.mesures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  margin: 0;
+}
+
+.mesures dt {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.mesures dd {
+  margin: 2px 0 0;
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.mesures dd:global(.mono) {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.pleineLargeur {
+  grid-column: 1 / -1;
+}
+
+.vehicule {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.tuile {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: var(--radius-card);
+  background: var(--color-accent-bg);
+  color: var(--color-accent);
+}
+
+.immatriculation {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.discret {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.lien {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.lienBouton {
+  min-height: var(--tap-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.erreurAlertes {
+  display: grid;
+  justify-items: start;
+  color: var(--color-text-secondary);
+  font-size: 15px;
+}
+
+.alertes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alerte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.alerte + .alerte {
+  border-top: 1px solid var(--color-border);
+}
+
+.alerteHeure {
+  font-weight: 600;
+}
+
+.alerteRetour {
+  text-align: right;
+  font-size: 15px;
+}
+
+/* En dessous de 1100 px, le panneau passe sous la carte. */
+@media (max-width: 1100px) {
+  .rangee {
+    grid-template-columns: 1fr;
+  }
+}

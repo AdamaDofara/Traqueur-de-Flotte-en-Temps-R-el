@@ -1,0 +1,139 @@
+/* Fenêtre modale centrée : reprend le toast orange de la maquette, en plus visible. */
+.fond {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 27, 45, 0.45);
+  animation: apparaitre 0.18s ease-out;
+}
+
+.fenetre {
+  width: min(480px, 100%);
+  display: grid;
+  gap: 20px;
+  padding: 28px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-alert-border);
+  border-top: 6px solid var(--color-alert);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 60px rgba(15, 27, 45, 0.28);
+}
+
+.entete {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.pictogramme {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-alert-bg);
+  color: var(--color-alert);
+}
+
+.surtitre {
+  color: var(--color-alert-text);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.titre {
+  margin-top: 4px;
+  color: var(--color-text);
+  font-size: 24px;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--radius-field);
+  background: var(--color-alert-bg);
+}
+
+.details dt {
+  color: var(--color-alert-text);
+  font-size: 13px;
+}
+
+.details dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.details dd:global(.mono) {
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+
+.texte {
+  color: var(--color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Bandeau en haut du contenu tant que l'alerte est en cours. */
+.bandeau {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 12px 12px 18px;
+  border: 1px solid var(--color-alert-border);
+  border-radius: var(--radius-card);
+  background: var(--color-alert-bg);
+  color: var(--color-alert-text);
+}
+
+.iconeBandeau {
+  flex: none;
+  color: var(--color-alert);
+}
+
+.texteBandeau {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+
+.texteBandeau span {
+  font-size: 15px;
+}
+
+.voir {
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  border: 1px solid var(--color-alert-border);
+  border-radius: var(--radius-field);
+  background: var(--color-surface);
+  color: var(--color-alert-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.voir:hover {
+  border-color: var(--color-alert);
+}
+
+@keyframes apparaitre {
+  from {
+    opacity: 0;
+  }
+}

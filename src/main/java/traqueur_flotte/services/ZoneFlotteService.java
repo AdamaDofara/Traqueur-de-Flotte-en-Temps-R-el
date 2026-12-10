@@ -20,7 +20,6 @@ import traqueur_flotte.repository.AlerteRepository;
 @Profile("websocket-demo")
 public class ZoneFlotteService {
 
-    private static final double RAYON_TERRE_METRES = 6_371_000;
 
     private final AlerteRepository alerteRepository;
     private final ApplicationEventPublisher evenements;
@@ -50,7 +49,7 @@ public class ZoneFlotteService {
             return;
         }
 
-        double distance = distanceMetres(
+        double distance = Geo.distanceMetres(
                 centreLatitude, centreLongitude, latitude, longitude
         );
         boolean horsZone = distance > rayon;
@@ -65,6 +64,7 @@ public class ZoneFlotteService {
         if (horsZone && alerteOuverte.isEmpty()) {
             Alerte alerte = new Alerte();
             alerte.setVehicule(vehicule);
+            alerte.setConducteur(vehicule.getConducteur());
             alerte.setHorodatageSortie(heureUtc);
             alerte.setLatitudeSortie(latitude);
             alerte.setLongitudeSortie(longitude);
@@ -120,17 +120,4 @@ public class ZoneFlotteService {
         return valeur != null && Double.isFinite(valeur) && valeur >= min && valeur <= max;
     }
 
-    private double distanceMetres(double lat1, double lon1, double lat2, double lon2) {
-        double deltaLatitude = Math.toRadians(lat2 - lat1);
-        double deltaLongitude = Math.toRadians(lon2 - lon1);
-
-        double sinusLatitude = Math.sin(deltaLatitude / 2);
-        double sinusLongitude = Math.sin(deltaLongitude / 2);
-
-        double a = sinusLatitude * sinusLatitude
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * sinusLongitude * sinusLongitude;
-
-        return 2 * RAYON_TERRE_METRES * Math.asin(Math.sqrt(Math.min(1.0, a)));
-    }
 }

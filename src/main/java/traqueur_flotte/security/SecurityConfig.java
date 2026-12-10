@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.http.HttpMethod;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
@@ -113,21 +114,28 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Tout exige un JWT, sauf la liste ci-dessous. Le rôle et la propriété des
+                // ressources sont vérifiés dans les contrôleurs (UtilisateurConnecte), sur le
+                // compte relu en base : un compte désactivé perd l'accès immédiatement.
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(
-                                "/api/flottes/{flotteId}/alertes",
-                                "/api/flottes/{flotteId}/positions"
-                        ).authenticated()
-                        .requestMatchers(
+                        .requestMatchers(HttpMethod.POST,
                                 "/api/users/inscription",
                                 "/api/users/connexion",
+                                "/api/users/deconnexion",
                                 "/api/users/mot-de-passe-oublie",
-                                "/api/users/reinitialiser-mot-de-passe",
+                                "/api/users/reinitialiser-mot-de-passe"
+                        ).permitAll()
+                        // Clé X-Simulateur-Key vérifiée par SimulateurController.
+                        .requestMatchers("/api/simulateur/**").permitAll()
+                        // Poignée de main WebSocket : le JWT est vérifié au CONNECT STOMP.
+                        .requestMatchers("/ws", "/ws/**").permitAll()
+                        .requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                "/error"
                         ).permitAll()
-                        .anyRequest().permitAll())
+                        .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 

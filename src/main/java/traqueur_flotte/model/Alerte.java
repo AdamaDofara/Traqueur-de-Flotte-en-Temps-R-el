@@ -3,6 +3,9 @@ package traqueur_flotte.model;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
 @Entity
 @Table(name = "alerte")
 public class Alerte {
@@ -27,8 +30,24 @@ public class Alerte {
     @JoinColumn(name = "vehicule_id", nullable = false)
     private Vehicule vehicule;
 
+    // Conducteur du véhicule au moment de la sortie de zone. Il ne change plus ensuite,
+    // même si le véhicule est réaffecté. Supprimer le compte vide le champ sans
+    // supprimer l'alerte.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "conducteur_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private User conducteur;
+
 
     public Alerte() {
+    }
+
+    public User getConducteur() {
+        return conducteur;
+    }
+
+    public void setConducteur(User conducteur) {
+        this.conducteur = conducteur;
     }
 
     public Long getId() {

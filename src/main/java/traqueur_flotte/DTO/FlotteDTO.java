@@ -8,6 +8,11 @@ public class FlotteDTO {
     private Double centreLongitude;
     private Double rayonMetres;
     private Long gestionnaireId;
+    private String gestionnairePrenom;
+    private String gestionnaireNom;
+    // Compteurs de la flotte
+    private long nombreVehicules;
+    private long nombreVehiculesActifs;
 
     public FlotteDTO() {
     }
@@ -58,5 +63,37 @@ public class FlotteDTO {
 
     public void setGestionnaireId(Long gestionnaireId) {
         this.gestionnaireId = gestionnaireId;
+    }
+
+    public String getGestionnairePrenom() {
+        return gestionnairePrenom;
+    }
+
+    public void setGestionnairePrenom(String gestionnairePrenom) {
+        this.gestionnairePrenom = gestionnairePrenom;
+    }
+
+    public String getGestionnaireNom() {
+        return gestionnaireNom;
+    }
+
+    public void setGestionnaireNom(String gestionnaireNom) {
+        this.gestionnaireNom = gestionnaireNom;
+    }
+
+    public long getNombreVehicules() {
+        return nombreVehicules;
+    }
+
+    public void setNombreVehicules(long nombreVehicules) {
+        this.nombreVehicules = nombreVehicules;
+    }
+
+    public long getNombreVehiculesActifs() {
+        return nombreVehiculesActifs;
+    }
+
+    public void setNombreVehiculesActifs(long nombreVehiculesActifs) {
+        this.nombreVehiculesActifs = nombreVehiculesActifs;
     }
 }

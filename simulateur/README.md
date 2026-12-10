@@ -1,20 +1,22 @@
 # Simulateur GPS
 
-`SimulateurApp.java` est un programme Java autonome, séparé du backend. Il joue le rôle des boîtiers GPS des véhicules : il récupère les véhicules actifs via l'API REST, simule leurs déplacements et envoie leurs positions au backend en HTTP.
+`SimulateurApp.java` est un programme Java autonome, séparé du backend. Il joue le rôle des boîtiers GPS des véhicules : il récupère les véhicules à animer via l'API REST, simule leurs déplacements et envoie leurs positions au backend en HTTP.
 
-Il ne fait aucun contrôle de géofencing et n'envoie aucune alerte. Cette partie est gérée côté backend à partir des positions reçues sur `/app/positions`.
+Il ne fait aucun contrôle de géofencing et n'envoie aucune alerte. Cette partie est gérée côté backend à partir des positions reçues sur `/api/simulateur/positions`.
 
 ## Prérequis
 
 - Java 17 ou plus récent (le fichier se lance directement, sans compilation ni dépendance).
-- Le backend démarré et accessible (par défaut `http://127.0.0.1:8080`).
-- Au moins une flotte avec une zone définie (`centreLatitude`, `centreLongitude`, `rayonMetres`) et des véhicules actifs.
+- Le backend démarré avec le profil `websocket-demo` et accessible (par défaut `http://127.0.0.1:8080`).
+- La même clé `SIMULATEUR_API_KEY` dans l'environnement du backend et dans celui du simulateur.
+- Au moins une flotte avec une zone définie (`centreLatitude`, `centreLongitude`, `rayonMetres`) et un véhicule associé à un conducteur (compte actif).
 
 ## Lancement
 
-À la racine du dépôt :
+À la racine du dépôt, avec la même clé que le backend :
 
 ```powershell
+$env:SIMULATEUR_API_KEY = "la-meme-cle-que-le-backend"
 java .\simulateur\SimulateurApp.java
 ```
 
@@ -24,7 +26,7 @@ Pour viser un autre backend, passez son URL en argument :
 java .\simulateur\SimulateurApp.java http://127.0.0.1:8080
 ```
 
-Arrêt avec `Ctrl+C`. Aucune authentification n'est utilisée (le backend autorise actuellement toutes les requêtes).
+Arrêt avec `Ctrl+C`. Le simulateur n'utilise pas de JWT : chaque requête porte l'en-tête `X-Simulateur-Key`.
 
 ## Fonctionnement
 
@@ -37,9 +39,9 @@ Deux tâches tournent sur un même thread, ce qui évite tout accès concurrent 
 
 ### Rafraîchissement
 
-1. `GET /flottes` : liste des flottes avec leur zone (centre et rayon). Une flotte sans zone est ignorée.
-2. `GET /api/vehicules/flotte/{id}` pour chaque flotte.
-3. Seuls les véhicules avec `actif = true` sont simulés.
+1. `GET /api/simulateur/vehicules` (en-tête `X-Simulateur-Key`) : `[{ vehiculeId, flotteId, centreLatitude, centreLongitude, rayonMetres }]`.
+2. Le backend n'y met que les véhicules actifs, avec un conducteur, dans une flotte qui a une zone. Un véhicule dont le conducteur est désactivé n'y figure plus.
+3. Une zone invalide est ignorée.
 4. Un nouveau véhicule apparaît dans une position aléatoire dans la moitié centrale de sa zone. Un véhicule déjà connu garde son état. Un véhicule devenu inactif ou supprimé est retiré.
 
 ### Tick
@@ -51,12 +53,12 @@ POST /app/positions
 Content-Type: application/json
 
 [
-  { "vehiculeId": 1, "latitude": 49.4171, "longitude": 2.8264, "timestamp": "2026-12-01T19:32:20Z" },
-  { "vehiculeId": 2, "latitude": 49.4180, "longitude": 2.8250, "timestamp": "2026-12-01T19:32:20Z" }
+  { "vehiculeId": 1, "latitude": 49.4171, "longitude": 2.8264, "vitesseKmh": 41.3, "timestamp": "2026-12-01T19:32:20Z" },
+  { "vehiculeId": 2, "latitude": 49.4180, "longitude": 2.8250, "vitesseKmh": 72.9, "timestamp": "2026-12-01T19:32:20Z" }
 ]
 ```
 
-Le timestamp est en UTC (ISO 8601), identique pour tous les véhicules d'un même envoi. Une réponse HTTP non 2xx est affichée dans la console, sans interrompre le simulateur.
+Le timestamp est en UTC (ISO 8601), identique pour tous les véhicules d'un même envoi. `vitesseKmh` (facultative) est la vitesse du dernier tick ; le back la diffuse dans `PositionGpsMessage.vitesseKmh`. Une réponse HTTP non 2xx est affichée dans la console, sans interrompre le simulateur.
 
 ## Modèle de déplacement
 
@@ -96,6 +98,8 @@ Les constantes se modifient en tête de [SimulateurApp.java](SimulateurApp.java)
 
 ## Dépannage
 
-- `Erreur (rafraîchissement) : ...` : backend injoignable ou route REST indisponible.
-- `POST /app/positions -> HTTP 404` : la route HTTP `/app/positions` n'est pas encore exposée côté backend.
+- `Erreur (rafraîchissement) : ... HTTP 401` : clé absente ou différente de celle du backend.
+- `... HTTP 503` : le backend n'a pas de `SIMULATEUR_API_KEY`.
+- `... HTTP 404` : le backend ne tourne pas avec le profil `websocket-demo`.
+- `Erreur (rafraîchissement) : ...` (autre) : backend injoignable.
 - Aucun véhicule simulé : vérifier qu'ils sont actifs et que leur flotte a un centre et un rayon.

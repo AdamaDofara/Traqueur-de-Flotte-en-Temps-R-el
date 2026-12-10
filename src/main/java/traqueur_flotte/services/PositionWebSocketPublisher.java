@@ -22,14 +22,22 @@ public class PositionWebSocketPublisher {
         this.messagerie = messagerie;
     }
 
-    public void diffuser(PositionGpsMessage position) {
+    public void diffuser(PositionGpsMessage position, Long conducteurId) {
         // Les deux contrôleurs appellent ce composant après la transaction.
-        String destination = "/topic/flottes/" + position.flotteId() + "/positions";
+        envoyer("/topic/flottes/" + position.flotteId() + "/positions", position);
+
+        // Le conducteur suit sa propre position sur un canal qui lui est réservé.
+        if (conducteurId != null) {
+            envoyer("/topic/conducteur/" + conducteurId + "/positions", position);
+        }
+    }
+
+    private void envoyer(String destination, PositionGpsMessage position) {
         try {
             messagerie.convertAndSend(destination, position);
         } catch (MessagingException exception) {
-            LOGGER.warn("Position du véhicule {} enregistrée, mais diffusion impossible.",
-                    position.vehiculeId(), exception);
+            LOGGER.warn("Position du véhicule {} enregistrée, mais diffusion impossible sur {}.",
+                    position.vehiculeId(), destination, exception);
         }
     }
 }

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import traqueur_flotte.DTO.ChangePasswordRequest;
+import traqueur_flotte.DTO.ConducteurRechercheDTO;
 import traqueur_flotte.DTO.ForgotPasswordRequest;
 import traqueur_flotte.DTO.LoginRequest;
 import traqueur_flotte.DTO.RegisterRequest;
@@ -20,8 +21,12 @@ import traqueur_flotte.DTO.ResetPasswordRequest;
 import traqueur_flotte.DTO.UpdateProfilRequest;
 import traqueur_flotte.DTO.UserDTO;
 import traqueur_flotte.DTO.UserResponseDTO;
+import traqueur_flotte.model.Role;
 import traqueur_flotte.model.User;
+import traqueur_flotte.model.Vehicule;
+import traqueur_flotte.repository.AlerteRepository;
 import traqueur_flotte.repository.UserRepository;
+import traqueur_flotte.repository.VehiculeRepository;
 
 /** Logique métier utilisateur: validation, encodage, authentification et persistance. */
 @Service
@@ -32,10 +37,18 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AlerteRepository alerteRepository;
+    private final VehiculeRepository vehiculeRepository;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            AlerteRepository alerteRepository,
+            VehiculeRepository vehiculeRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.alerteRepository = alerteRepository;
+        this.vehiculeRepository = vehiculeRepository;
     }
 
     /** Inscrit un utilisateur après validation et hashage BCrypt de son mot de passe. */
@@ -197,10 +210,85 @@ public class UserService {
         userRepository.save(user);
     }
 
-    /** Supprime le compte; la relation JPA supprime également ses flottes associées. */
+    /**
+     * Supprime le compte. Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés.
+     * Conducteur : son véhicule est dissocié (il reste dans la flotte), ses alertes sont conservées.
+     */
     @Transactional
     public void supprimerCompte(Long id) {
-        userRepository.delete(getUser(id));
+        User utilisateur = getUser(id);
+
+        if (utilisateur.getRole() == Role.GESTIONNAIRE) {
+            // Ses flottes et leurs véhicules suivent le compte (cascade) : leurs alertes d'abord.
+            alerteRepository.supprimerParGestionnaire(id);
+        }
+
+        if (utilisateur.getRole() == Role.CONDUCTEUR) {
+            // Le véhicule reste dans sa flotte, sans conducteur ; les alertes passées sont conservées.
+            vehiculeRepository.findByConducteurId(id).ifPresent(vehicule -> {
+                vehicule.setConducteur(null);
+                vehicule.setActif(false);
+                vehiculeRepository.saveAndFlush(vehicule);
+            });
+        }
+
+        userRepository.delete(utilisateur);
+    }
+
+    /**
+     * Compte CONDUCTEUR dont l'e-mail correspond exactement (casse et espaces ignorés),
+     * avec son véhicule s'il en a un. 404 si aucun compte, ou si le compte a un autre rôle.
+     */
+    @Transactional(readOnly = true)
+    public ConducteurRechercheDTO rechercherConducteur(String email) {
+        String normalise = normalizeEmail(email);
+        if (normalise.isEmpty()) {
+            throw badRequest("L'adresse e-mail est obligatoire.");
+        }
+
+        User conducteur = userRepository.findByEmail(normalise)
+                .filter(utilisateur -> utilisateur.getRole() == Role.CONDUCTEUR)
+                .orElseThrow(() -> new UserApiException(
+                        HttpStatus.NOT_FOUND, "Aucun compte conducteur avec cette adresse e-mail."));
+
+        Vehicule vehicule = vehiculeRepository.findByConducteurId(conducteur.getId()).orElse(null);
+
+        return new ConducteurRechercheDTO(
+                conducteur.getId(),
+                conducteur.getPrenom(),
+                conducteur.getNom(),
+                conducteur.getEmail(),
+                conducteur.getTelephone(),
+                conducteur.isActif(),
+                vehicule == null ? null : vehicule.getId(),
+                vehicule == null ? null : vehicule.getImmatriculation()
+        );
+    }
+
+    /**
+     * Active ou désactive un compte (administrateur, contrôlé par l'appelant).
+     * Un compte désactivé ne peut plus se connecter ; ses routes protégées renvoient 403.
+     * Conducteur : son véhicule passe à actif = false (sans dissociation), puis true à la réactivation.
+     */
+    @Transactional
+    public UserResponseDTO changerEtatCompte(Long id, Boolean actif, User administrateur) {
+        if (actif == null) {
+            throw badRequest("Le champ « actif » est obligatoire (true ou false).");
+        }
+        if (id.equals(administrateur.getId())) {
+            throw new UserApiException(
+                    HttpStatus.FORBIDDEN, "Vous ne pouvez pas modifier l'état de votre propre compte.");
+        }
+
+        User utilisateur = getUser(id);
+        utilisateur.setActif(actif);
+
+        if (utilisateur.getRole() == Role.CONDUCTEUR) {
+            // Le véhicule reste associé : il n'est plus suivi (ni simulé) tant que le compte est désactivé.
+            vehiculeRepository.findByConducteurId(id).ifPresent(vehicule -> vehicule.setActif(actif));
+        }
+
+        return toResponse(userRepository.save(utilisateur));
     }
 
     /** Adaptateur de compatibilité pour les anciens appelants du DTO UserDTO. */
@@ -271,6 +359,7 @@ public class UserService {
         dto.setEmail(user.getEmail());
         dto.setTelephone(user.getTelephone());
         dto.setRole(user.getRole());
+        dto.setActif(user.isActif());
         return dto;
     }
 

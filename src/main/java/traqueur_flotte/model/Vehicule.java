@@ -47,6 +47,10 @@ public class Vehicule {
     @Column(name = "derniere_position_recue_a")
     private Instant dernierePositionRecueA;
 
+    // Vitesse au moment de la dernière position (km/h), null si inconnue.
+    @Column(name = "derniere_vitesse_kmh")
+    private Double derniereVitesseKmh;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "flotte_id")
     private Flotte flotte;
@@ -111,7 +115,14 @@ public class Vehicule {
         return dernierePositionRecueA;
     }
 
-    public void enregistrerPosition(double latitude, double longitude, Instant recueA) {
+    public Double getDerniereVitesseKmh() {
+        return derniereVitesseKmh;
+    }
+
+    public void enregistrerPosition(
+            double latitude, double longitude, Instant recueA, Double vitesseKmh
+    ) {
+        this.derniereVitesseKmh = vitesseKmh;
         this.derniereLatitude = latitude;
         this.derniereLongitude = longitude;
         this.dernierePositionRecueA = recueA;

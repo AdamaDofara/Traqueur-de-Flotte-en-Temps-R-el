@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.converter.SimpleMessageConverter;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
@@ -121,7 +122,12 @@ class SuiviWebSocketIntegrationTest {
         try {
             for (StompSession session : sessions) {
                 if (session.isConnected()) {
-                    session.disconnect();
+                    try {
+                        session.disconnect();
+                    } catch (MessageDeliveryException | IllegalStateException exception) {
+                        // Le serveur ferme déjà la session après une trame ERROR :
+                        // selon le moment, l'envoi du DISCONNECT échoue de l'une ou l'autre façon.
+                    }
                 }
             }
         } finally {
@@ -198,6 +204,35 @@ class SuiviWebSocketIntegrationTest {
         assertNull(alertes.poll(500, TimeUnit.MILLISECONDS),
                 "Le trajet doit produire uniquement une ouverture et une clôture.");
         assertTrue(positions.isEmpty(), "Trois positions doivent être reçues.");
+    }
+
+    @Test
+    void conducteurRecoitSaPositionSurSonCanal() throws Exception {
+        StompSession session = connecter(conducteur, new StompSessionHandlerAdapter() {});
+
+        BlockingQueue<byte[]> positions = new LinkedBlockingQueue<>();
+        String canalPositions = "/topic/conducteur/" + conducteur.getId() + "/positions";
+        session.subscribe(canalPositions, recevoirDans(positions));
+        attendreAbonnement(canalPositions);
+
+        envoyerPosition(session, 48.101, 2.101);
+        verifierPosition(positions, 48.101, 2.101);
+
+        envoyerPosition(session, 48.102, 2.102, 37.0);
+        assertEquals(37.0, verifierPosition(positions, 48.102, 2.102).vitesseKmh());
+    }
+
+    @Test
+    void conducteurNePeutPasSabonnerAuxPositionsDunAutreConducteur() throws Exception {
+        User autreConducteur = creerCompte(Role.CONDUCTEUR);
+        verifierAbonnementRefuse(autreConducteur,
+                "/topic/conducteur/" + conducteur.getId() + "/positions");
+    }
+
+    @Test
+    void gestionnaireNePeutPasSabonnerAuCanalDuConducteur() throws Exception {
+        verifierAbonnementRefuse(gestionnaire,
+                "/topic/conducteur/" + conducteur.getId() + "/positions");
     }
 
     @Test
@@ -330,17 +365,23 @@ class SuiviWebSocketIntegrationTest {
     }
 
     private void envoyerPosition(StompSession session, double latitude, double longitude) {
+        envoyerPosition(session, latitude, longitude, null);
+    }
+
+    private void envoyerPosition(
+            StompSession session, double latitude, double longitude, Double vitesseKmh
+    ) {
         StompHeaders headers = new StompHeaders();
         headers.setDestination("/app/positions");
         headers.setContentType(MimeTypeUtils.APPLICATION_JSON);
 
         byte[] corps = json.writeValueAsBytes(
-                new PositionGpsRequest(vehicule.getId(), latitude, longitude)
+                new PositionGpsRequest(vehicule.getId(), latitude, longitude, vitesseKmh)
         );
         session.send(headers, corps);
     }
 
-    private void verifierPosition(
+    private PositionGpsMessage verifierPosition(
             BlockingQueue<byte[]> positions, double latitude, double longitude
     ) throws InterruptedException {
         PositionGpsMessage position = lireMessage(positions, PositionGpsMessage.class);
@@ -350,6 +391,7 @@ class SuiviWebSocketIntegrationTest {
         assertEquals(latitude, position.latitude(), 0.000001);
         assertEquals(longitude, position.longitude(), 0.000001);
         assertNotNull(position.recueA());
+        return position;
     }
 
     private <T> T lireMessage(BlockingQueue<byte[]> messages, Class<T> type)

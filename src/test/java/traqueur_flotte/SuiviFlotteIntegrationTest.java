@@ -1,8 +1,10 @@
 package traqueur_flotte;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,6 +46,7 @@ import traqueur_flotte.repository.UserRepository;
 import traqueur_flotte.repository.VehiculeRepository;
 import traqueur_flotte.security.JwtService;
 import traqueur_flotte.services.PositionService;
+import traqueur_flotte.services.VehiculeService;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -55,7 +58,8 @@ import traqueur_flotte.services.PositionService;
                 "spring.jpa.hibernate.ddl-auto=create-drop",
                 "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
                 "spring.jpa.show-sql=false",
-                "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+                "JWT_SECRET=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                "SIMULATEUR_API_KEY=cle-simulateur-test"
         }
 )
 @ActiveProfiles("websocket-demo")
@@ -78,6 +82,9 @@ class SuiviFlotteIntegrationTest {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private VehiculeService vehiculeService;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -190,6 +197,122 @@ class SuiviFlotteIntegrationTest {
             assertEquals(403, statutHttp(ressource, jetonInterdit), ressource);
             assertEquals(401, statutHttp(ressource, null), ressource);
         }
+    }
+
+    @Test
+    void conducteurConsulteSonVehiculeEtSesAlertes() throws Exception {
+        User autreConducteur = creerCompte(Role.CONDUCTEUR);
+        String jetonConducteur = creerJeton(conducteur);
+        String jetonAutre = creerJeton(autreConducteur);
+
+        envoyer(48.12, 2.1);
+
+        String routeVehicule = "/api/vehicules/conducteur/" + conducteur.getId();
+        HttpResponse<String> vehiculeLu = appeler(routeVehicule, jetonConducteur);
+        assertEquals(200, vehiculeLu.statusCode());
+        assertTrue(vehiculeLu.body().contains("\"immatriculation\":\""
+                + vehicule.getImmatriculation() + "\""));
+        assertTrue(vehiculeLu.body().contains("\"flotteNom\":\"Flotte de test\""));
+        assertTrue(vehiculeLu.body().contains("\"rayonMetres\":1000.0"));
+        assertTrue(vehiculeLu.body().contains("\"derniereLatitude\":48.12"));
+
+        assertEquals(403, appeler(routeVehicule, jetonAutre).statusCode());
+        assertEquals(401, appeler(routeVehicule, null).statusCode());
+        assertEquals(404, appeler(
+                "/api/vehicules/conducteur/" + autreConducteur.getId(), jetonAutre
+        ).statusCode());
+
+        String routeAlertes = "/api/conducteurs/" + conducteur.getId() + "/alertes";
+        HttpResponse<String> alertesLues = appeler(routeAlertes, jetonConducteur);
+        assertEquals(200, alertesLues.statusCode());
+        assertTrue(alertesLues.body().contains("\"vehiculeId\":" + vehicule.getId()));
+        assertTrue(alertesLues.body().contains("\"horodatageEntree\":null"));
+
+        assertEquals(403, appeler(routeAlertes, jetonAutre).statusCode());
+        assertEquals(401, appeler(routeAlertes, null).statusCode());
+        assertEquals("[]", appeler(
+                "/api/conducteurs/" + autreConducteur.getId() + "/alertes", jetonAutre
+        ).body());
+    }
+
+    @Test
+    void associationActiveLeVehiculeEtDissociationLeDesactive() {
+        User nouveauConducteur = creerCompte(Role.CONDUCTEUR);
+        Vehicule nouveau = new Vehicule("LIBRE-" + UUID.randomUUID(), TypeVehicule.CAMION, false);
+        nouveau.setFlotte(flotte);
+        Long vehiculeId = vehiculeRepository.save(nouveau).getId();
+
+        // Appel direct, hors requête HTTP : le service ne dépend pas de open-in-view.
+        assertTrue(vehiculeService.associerConducteur(vehiculeId, nouveauConducteur.getId())
+                .getActif());
+        assertTrue(vehiculeRepository.findById(vehiculeId).orElseThrow().getActif());
+
+        assertFalse(vehiculeService.dissocierConducteur(vehiculeId).getActif());
+        assertFalse(vehiculeRepository.findById(vehiculeId).orElseThrow().getActif());
+    }
+
+    @Test
+    void alerteResteAuConducteurQuiConduisaitLorsDeLaSortie() throws Exception {
+        envoyer(48.12, 2.1);
+        envoyer(48.1, 2.1);
+
+        Alerte alerte = alertesDuVehicule().get(0);
+        assertEquals(conducteur.getId(), conducteurDeLAlerte(alerte.getId()));
+
+        // Le véhicule change de conducteur : l'ancienne alerte ne suit pas le véhicule.
+        User remplacant = creerCompte(Role.CONDUCTEUR);
+        vehiculeService.dissocierConducteur(vehicule.getId());
+        vehiculeService.associerConducteur(vehicule.getId(), remplacant.getId());
+
+        String alertesRemplacant = appeler(
+                "/api/conducteurs/" + remplacant.getId() + "/alertes", creerJeton(remplacant)
+        ).body();
+        assertEquals("[]", alertesRemplacant);
+
+        String alertesAncien = appeler(
+                "/api/conducteurs/" + conducteur.getId() + "/alertes", creerJeton(conducteur)
+        ).body();
+        assertTrue(alertesAncien.contains("\"id\":" + alerte.getId()));
+
+        // Une nouvelle sortie est attribuée au remplaçant.
+        positionService.preparerPosition(
+                new PositionGpsRequest(vehicule.getId(), 48.12, 2.1), remplacant.getId()
+        );
+        assertTrue(appeler(
+                "/api/conducteurs/" + remplacant.getId() + "/alertes", creerJeton(remplacant)
+        ).body().contains("\"vehiculeId\":" + vehicule.getId()));
+    }
+
+    @Test
+    void supprimerLeCompteDuConducteurConserveSesAlertes() {
+        envoyer(48.12, 2.1);
+        Long alerteId = alertesDuVehicule().get(0).getId();
+
+        vehiculeService.dissocierConducteur(vehicule.getId());
+        userRepository.deleteById(conducteur.getId());
+
+        assertTrue(alerteRepository.existsById(alerteId));
+        assertNull(conducteurDeLAlerte(alerteId));
+    }
+
+    private Long conducteurDeLAlerte(Long alerteId) {
+        return new TransactionTemplate(transactionManager).execute(statut -> {
+            User auteur = alerteRepository.findById(alerteId).orElseThrow().getConducteur();
+            return auteur == null ? null : auteur.getId();
+        });
+    }
+
+    private HttpResponse<String> appeler(String chemin, String jeton) throws Exception {
+        HttpRequest.Builder requete = HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + port + chemin))
+                .timeout(Duration.ofSeconds(10))
+                .GET();
+
+        if (jeton != null) {
+            requete.header("Authorization", "Bearer " + jeton);
+        }
+
+        return httpClient.send(requete.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private void envoyer(double latitude, double longitude) {

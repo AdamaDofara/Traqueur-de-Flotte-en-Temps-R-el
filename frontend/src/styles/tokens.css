@@ -1,0 +1,63 @@
+/* Design tokens (voir CLAUDE.md). */
+:root {
+  /* Surfaces et texte */
+  --color-bg: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-border: #e2e6eb;
+  --color-text: #0f1b2d;
+  --color-text-secondary: #4a5668;
+  --color-text-muted: #5f6b7a;
+
+  /* Accent, zone, « dans la zone » */
+  --color-accent: #1d5fd1;
+  --color-accent-bg: #e8effc;
+  --color-accent-text: #123f91;
+
+  /* Alerte, « hors zone » */
+  --color-alert: #c2410c;
+  --color-alert-bg: #fdeee6;
+  --color-alert-text: #9a3412;
+  --color-alert-border: #f6c9b0;
+
+  /* États */
+  --color-active: #16a34a;
+  --color-inactive: #9aa5b1;
+  --color-error: #b91c1c;
+  --color-error-bg: #fdecec;
+
+  /* Espaces */
+  --gestion-menu: #0f1b2d;
+  --gestion-menu-active: #1f3354;
+  --gestion-badge-bg: #dce6f8;
+  --gestion-badge-text: #123f91;
+
+  --admin-menu: #1e1838;
+  --admin-menu-active: #3a2d6b;
+  --admin-badge-bg: #e9e3ff;
+  --admin-badge-text: #4c1d95;
+  --admin-readonly-bg: #f1edff;
+  --admin-readonly-border: #d9cffb;
+
+  --conducteur-menu: #0f3b37;
+  --conducteur-menu-active: #1b5751;
+  --conducteur-badge-bg: #ddf3ef;
+  --conducteur-badge-text: #0f5f58;
+
+  /* Polices */
+  --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-title: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  /* Rayons */
+  --radius-field: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
+  /* Divers */
+  --tap-min: 44px;
+  /* Cible PC (1280-1440 px) : menu latéral par rôle + contenu fluide. */
+  --sidebar-width: 248px;
+  --content-padding: 28px;
+  --shadow-card: 0 1px 2px rgba(15, 27, 45, 0.06);
+  --shadow-raised: 0 8px 24px rgba(15, 27, 45, 0.12);
+}

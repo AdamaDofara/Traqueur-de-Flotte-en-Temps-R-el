@@ -1,0 +1,49 @@
+.fond {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 27, 45, 0.45);
+}
+
+.fenetre {
+  width: min(480px, 100%);
+  display: grid;
+  gap: 18px;
+  padding: 28px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 60px rgba(15, 27, 45, 0.28);
+}
+
+.titre {
+  color: var(--color-text);
+  font-size: 22px;
+}
+
+.texte {
+  display: grid;
+  gap: 12px;
+  color: var(--color-text-secondary);
+}
+
+.consequences {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 14px 16px 14px 34px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
