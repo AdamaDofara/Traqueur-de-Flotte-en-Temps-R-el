@@ -1,0 +1,70 @@
+.page { padding: clamp(16px, 3vw, 36px); }
+.page h1 { margin: 0 0 24px; }
+.surtitre { margin: 0 0 4px; color: #44546a; }
+.carte {
+  max-width: 860px;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid #dce3ed;
+  border-radius: 14px;
+  background: white;
+}
+.identite { display: flex; align-items: center; gap: 16px; }
+.identite h2 { margin: 0 0 5px; overflow-wrap: anywhere; }
+.avatar {
+  display: grid;
+  flex: 0 0 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e4edff;
+  color: #123b77;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+.role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e4edff;
+  color: #123b77;
+  font-weight: 650;
+}
+.grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 18px 0;
+  border: 0;
+  border-top: 1px solid #dce3ed;
+}
+.grille dt { display: flex; align-items: center; gap: 8px; color: #44546a; }
+.grille dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.grille label { display: grid; gap: 6px; }
+.grille input, .actions button {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #b9c9dd;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid #dce3ed;
+}
+.actions button { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.actions button:disabled { opacity: .6; cursor: default; }
+.actions .primaire { border-color: #1452b4; background: #1452b4; color: white; }
+.actions .danger, .erreur { color: #9a3412; }
+@media (max-width: 600px) {
+  .grille { grid-template-columns: minmax(0, 1fr); }
+}

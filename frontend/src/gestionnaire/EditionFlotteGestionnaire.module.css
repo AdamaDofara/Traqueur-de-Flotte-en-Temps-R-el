@@ -1,0 +1,75 @@
+.page {
+  min-height: 100vh;
+  padding: clamp(16px, 3vw, 36px);
+  background: #f3f5f8;
+  color: #0f1b2d;
+}
+
+.edition {
+  display: grid;
+  grid-template-columns: minmax(240px, 350px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.formulaire {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.formulaire label, .formulaire fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.formulaire fieldset {
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  margin: 0;
+}
+
+.formulaire fieldset p {
+  margin: 0 0 6px;
+}
+
+.formulaire input, .formulaire button {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #b9c9dd;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.formulaire button:disabled {
+  opacity: .55;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.formulaire .primaire {
+  background: #123f91;
+  border-color: #123f91;
+  color: #fff;
+}
+
+.erreur {
+  color: #9b1c1c;
+}
+
+@media (max-width: 760px) {
+  .edition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

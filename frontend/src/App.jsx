@@ -8,11 +8,27 @@ import Connexion from './pages/Connexion.jsx'
 import EspaceAVenir from './pages/EspaceAVenir.jsx'
 import Inscription from './pages/Inscription.jsx'
 
-// Espace conducteur chargé à la demande : Leaflet et STOMP ne sont téléchargés que par les conducteurs.
 const ConducteurLayout = lazy(() => import('./conducteur/ConducteurLayout.jsx'))
 const AccueilConducteur = lazy(() => import('./conducteur/pages/AccueilConducteur.jsx'))
 const AlertesConducteur = lazy(() => import('./conducteur/pages/AlertesConducteur.jsx'))
 const ProfilConducteur = lazy(() => import('./conducteur/pages/ProfilConducteur.jsx'))
+const ProfilGestionnaire = lazy(() => import('./gestionnaire/ProfilGestionnaire.jsx'))
+const GestionnaireLayout = lazy(() => import('./gestionnaire/GestionnaireLayout.jsx'))
+const TableauDeBordGestionnaire = lazy(
+  () => import('./gestionnaire/TableauDeBordGestionnaire.jsx'),
+)
+
+const SuiviFlotteGestionnaire = lazy(() => import('./gestionnaire/SuiviFlotteGestionnaire.jsx'))
+
+const CarteGestionnaire = lazy(() => import('./gestionnaire/CarteGestionnaire.jsx'))
+
+const JournalAlertesGestionnaire = lazy(() => import('./gestionnaire/JournalAlertesGestionnaire.jsx'))
+
+const VehiculesGestionnaire = lazy(() => import('./gestionnaire/VehiculesGestionnaire.jsx'))
+
+const EditionFlotteGestionnaire = lazy(() => import('./gestionnaire/EditionFlotteGestionnaire.jsx'))
+
+const ConducteursGestionnaire = lazy(() => import('./gestionnaire/ConducteursGestionnaire.jsx'))
 
 function RedirectionAccueil() {
   const { utilisateur } = useAuth()
@@ -35,9 +51,22 @@ export default function App() {
             <Route path="*" element={<Navigate to="/conducteur" replace />} />
           </Route>
         </Route>
+
         <Route element={<RequireRole role={ROLES.GESTIONNAIRE} />}>
-          <Route path="/gestion/*" element={<EspaceAVenir titre="Espace gestionnaire" />} />
+          <Route path="/gestion" element={<GestionnaireLayout />}>
+            <Route index element={<TableauDeBordGestionnaire />} />
+            <Route path="profil" element={<ProfilGestionnaire />} />
+            <Route path="conducteurs" element={<ConducteursGestionnaire />} />
+            <Route path="flottes/nouvelle" element={<EditionFlotteGestionnaire />} />
+            <Route path="flottes/:flotteId" element={<SuiviFlotteGestionnaire />} />
+            <Route path="flottes/:flotteId/modifier" element={<EditionFlotteGestionnaire />} />
+            <Route path="carte/:flotteId" element={<CarteGestionnaire />} />
+            <Route path="vehicules/:flotteId" element={<VehiculesGestionnaire />} />
+            <Route path="alertes/:flotteId" element={<JournalAlertesGestionnaire />} />
+            <Route path="*" element={<Navigate to="/gestion" replace />} />
+          </Route>
         </Route>
+
         <Route element={<RequireRole role={ROLES.ADMINISTRATEUR} />}>
           <Route path="/admin/*" element={<EspaceAVenir titre="Espace administrateur" />} />
         </Route>
@@ -47,3 +76,5 @@ export default function App() {
     </Suspense>
   )
 }
+
+

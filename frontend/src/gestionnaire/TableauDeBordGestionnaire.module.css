@@ -1,0 +1,80 @@
+.page { padding: clamp(16px, 3vw, 36px); }
+.entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.entete h1, .entete p, .panneau h2 { margin: 0; }
+.entete p { margin-top: 6px; color: #44546a; }
+.primaire, .secondaire {
+  display: inline-block;
+  padding: 8px 12px;
+  border: 1px solid #1452b4;
+  border-radius: 8px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.primaire { color: white; background: #1452b4; }
+.secondaire { color: #124697; background: white; }
+.compteurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 14px;
+  margin: 0 0 20px;
+}
+.compteurs div, .panneau {
+  padding: 16px;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  background: white;
+}
+.compteurs dt { color: #44546a; }
+.compteurs dd { margin: 2px 0 0; font-size: 1.65rem; font-weight: 750; }
+.actifs { color: #14532d; }
+.horsZone { color: #9a3412; }
+.tableau { overflow-x: auto; margin-top: 12px; }
+.tableau table { width: 100%; border-collapse: collapse; text-align: left; }
+.tableau th, .tableau td { padding: 10px 12px; border-bottom: 1px solid #dce3ed; }
+.tableau thead { background: #edf2f8; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+.options summary { cursor: pointer; font-size: 1.25rem; padding: 4px 8px; }
+.options a, .options button { display: block; padding: 5px 8px; }
+.options button { border: 0; background: transparent; color: #a11b1b; font: inherit; cursor: pointer; }
+.supervision { display: grid; grid-template-columns: minmax(0, 2fr) minmax(225px, 1fr); gap: 16px; }
+.alertes { list-style: none; margin: 12px 0; padding: 0; }
+.alertes li { padding: 10px 0; border-top: 1px solid #dce3ed; overflow-wrap: anywhere; }
+.alertes time { display: block; color: #44546a; }
+@media (max-width: 1000px) { .supervision { grid-template-columns: minmax(0, 1fr); } }
+
+.cartesIndicateurs, .raccourcis {
+  display: grid;
+  gap: 12px;
+}
+.cartesIndicateurs {
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  margin-bottom: 18px;
+}
+.indicateur, .raccourci {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  background: #fff;
+}
+.indicateur dl { margin: 0; min-width: 0; }
+.indicateur dt { font-size: .9rem; }
+.indicateur dd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 1.55rem; font-weight: 750; }
+.indicateur dd small, .badgeActif { padding: 2px 8px; border-radius: 7px; font-size: .8rem; }
+.bleu, .vert, .orange { display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+.indicateur > span, .raccourci > span:first-child { flex: 0 0 39px; height: 39px; }
+.bleu { color: #1452b4; background: #e7efff; }
+.vert, .badgeActif { color: #14532d; background: #e3f5e9; }
+.orange { color: #9a3412; background: #fff0dd; }
+.nomFlotte, .zoneTableau { display: inline-flex; align-items: center; gap: 8px; }
+.nomFlotte { color: #101b2c; text-decoration: none; }
+.nomFlotte svg { color: #1452b4; }
+.page > .panneau + .panneau { margin-top: 16px; }
+.raccourcis { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); margin-top: 12px; }
+.raccourci { color: #101b2c; text-decoration: none; }
+.raccourci:hover, .raccourci:focus-visible { border-color: #1452b4; }
+.raccourci small { display: block; color: #44546a; }
+.raccourci > svg:last-child { margin-left: auto; flex-shrink: 0; }
