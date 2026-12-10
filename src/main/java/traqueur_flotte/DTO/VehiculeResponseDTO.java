@@ -13,6 +13,8 @@ public class VehiculeResponseDTO {
     // Conducteur associé (null si aucun)
     private String conducteurPrenom;
     private String conducteurNom;
+    private String conducteurEmail;
+    private String conducteurTelephone;
 
     public VehiculeResponseDTO() {
     }
@@ -95,5 +97,18 @@ public class VehiculeResponseDTO {
 
     public void setConducteurNom(String conducteurNom) {
         this.conducteurNom = conducteurNom;
+    }
+
+    public String getConducteurEmail() {
+        return conducteurEmail;
+    }
+
+    public String getConducteurTelephone() {
+        return conducteurTelephone;
+    }
+
+    public void renseignerContactConducteur(String email, String telephone) {
+        this.conducteurEmail = email;
+        this.conducteurTelephone = telephone;
     }
 }

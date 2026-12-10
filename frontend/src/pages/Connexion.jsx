@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { messageErreur, statutErreur } from '../api/client.js'
+import { api, messageErreur, statutErreur } from '../api/client.js'
 import { espaceDuRole } from '../auth/roles.js'
 import { useAuth } from '../auth/useAuth.js'
 import AuthLayout from '../components/AuthLayout.jsx'
@@ -22,6 +22,22 @@ export default function Connexion() {
   const [motDePasse, setMotDePasse] = useState('')
   const [erreur, setErreur] = useState('')
   const [envoi, setEnvoi] = useState(false)
+  const [recuperation, setRecuperation] = useState(false)
+  const [information, setInformation] = useState('')
+
+  async function demanderReinitialisation() {
+    setErreur('')
+    setInformation('')
+    setEnvoi(true)
+    try {
+      await api.post('/api/users/mot-de-passe-oublie', { email: email.trim() })
+      setInformation('Si un compte correspond à cette adresse, une demande a été créée. Dans cette version de démonstration, le jeton est disponible dans les journaux du serveur.')
+    } catch (e) {
+      setErreur(messageErreur(e, 'Impossible de traiter la demande pour le moment.'))
+    } finally {
+      setEnvoi(false)
+    }
+  }
 
   if (utilisateur) {
     return <Navigate to={espaceDuRole(utilisateur.role)} replace />
@@ -29,6 +45,11 @@ export default function Connexion() {
 
   async function soumettre(evenement) {
     evenement.preventDefault()
+    if (recuperation) {
+      if (!email.trim()) setErreur('Renseignez votre adresse e-mail.')
+      else await demanderReinitialisation()
+      return
+    }
     if (!email.trim() || !motDePasse) {
       setErreur('Renseignez votre adresse e-mail et votre mot de passe.')
       return
@@ -50,7 +71,7 @@ export default function Connexion() {
   return (
     <AuthLayout>
       <form className={styles.formulaire} onSubmit={soumettre} noValidate>
-        <h1>Connexion</h1>
+        <h1>{recuperation ? 'Mot de passe oublié' : 'Connexion'}</h1>
         <p className={styles.sousTitre}>
           Gestionnaires, conducteurs et administrateurs utilisent le même accès.
         </p>
@@ -62,6 +83,7 @@ export default function Connexion() {
           <Message type="info">Compte créé. Vous pouvez vous connecter.</Message>
         )}
         {erreur && <Message type="erreur">{erreur}</Message>}
+        {information && <Message type="info">{information}</Message>}
 
         <Champ
           label="Adresse e-mail"
@@ -72,17 +94,26 @@ export default function Connexion() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <Champ
+        {!recuperation && <Champ
           label="Mot de passe"
           type="password"
           autoComplete="current-password"
           value={motDePasse}
           onChange={(e) => setMotDePasse(e.target.value)}
           required
-        />
+        />}
+        <p className={styles.lien}>
+          <button type="button" className={styles.lienRecuperation} disabled={envoi} onClick={() => {
+            setRecuperation((valeur) => !valeur)
+            setErreur('')
+            setInformation('')
+          }}>
+            {recuperation ? 'Revenir à la connexion' : 'Mot de passe oublié ?'}
+          </button>
+        </p>
 
         <Bouton type="submit" pleineLargeur chargement={envoi}>
-          Se connecter
+          {recuperation ? 'Demander un jeton' : 'Se connecter'}
         </Bouton>
 
         <div className={styles.separateur}>
@@ -95,3 +126,4 @@ export default function Connexion() {
     </AuthLayout>
   )
 }
+

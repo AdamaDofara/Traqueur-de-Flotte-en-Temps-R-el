@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { messageErreur } from '../api/client.js'
 import { creerFlotte, getFlotte, modifierFlotte } from '../api/flottes.js'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import FleetMap from '../components/FleetMap.jsx'
 import { Chargement, ErreurBloc } from '../components/ui/Etats.jsx'
 import styles from './EditionFlotteGestionnaire.module.css'
@@ -55,6 +56,7 @@ function nombre(texte) {
 }
 
 function FormulaireFlotte({ flotte }) {
+  const [confirmerZone, setConfirmerZone] = useState(false)
   const navigate = useNavigate()
   const [nom, setNom] = useState(flotte?.nom ?? '')
   const [latitude, setLatitude] = useState(String(flotte?.centreLatitude ?? ''))
@@ -87,6 +89,20 @@ function FormulaireFlotte({ flotte }) {
     setRayon('')
   }
 
+  async function supprimerZone() {
+    if (enCours) return
+    setEnCours(true)
+    setErreur('')
+    try {
+      await modifierFlotte(flotte.id, { nom: flotte.nom })
+      navigate('/gestion', { replace: true })
+    } catch (exception) {
+      setErreur(messageErreur(exception))
+      setConfirmerZone(false)
+      setEnCours(false)
+    }
+  }
+
   async function enregistrer(event) {
     event.preventDefault()
     if (enCours || !nom.trim() || (!vide && !valide)) return
@@ -111,8 +127,13 @@ function FormulaireFlotte({ flotte }) {
 
   return (
     <>
-      <h1>{flotte ? 'Zones' : 'Créer une flotte'}</h1>
+      <p>{flotte?.nom}</p>
+      <h1>{flotte ? 'Zone autorisée' : 'Créer une flotte'}</h1>
       <div className={styles.edition}>
+        <FleetMap mode="edit" zone={zone} onClicCarte={choisirCentre}
+          hauteur={600} label="Choisir le centre de la zone autorisée">
+          <span className={styles.aideCarte}>Cliquez sur la carte pour placer le centre de la zone</span>
+        </FleetMap>
         <form className={styles.formulaire} onSubmit={enregistrer}>
           <label>
             Nom de la flotte
@@ -120,8 +141,8 @@ function FormulaireFlotte({ flotte }) {
               onChange={(event) => setNom(event.target.value)} />
           </label>
           <fieldset disabled={enCours}>
-            <legend>Zone autorisée</legend>
-            <p>Cliquez sur la carte pour choisir le centre ou saisissez les coordonnées.</p>
+            <legend>Cercle autorisé</legend>
+            <p>Une seule zone par flotte. Toute position reçue hors du cercle déclenche une alerte.</p>
             <label>
               Latitude du centre
               <input type="number" step="any" min="-90" max="90" value={latitude}
@@ -137,7 +158,7 @@ function FormulaireFlotte({ flotte }) {
               <input type="number" step="any" min="0" value={rayon}
                 onChange={(event) => setRayon(event.target.value)} />
             </label>
-            <button type="button" disabled={vide} onClick={viderZone}>Effacer la zone</button>
+            {!flotte && <button type="button" disabled={vide} onClick={viderZone}>Effacer le cercle du formulaire</button>}
             {vide && <p>Aucune zone définie.</p>}
             {!vide && !valide && <p>Renseignez le centre et un rayon supérieur à zéro.</p>}
           </fieldset>
@@ -145,15 +166,26 @@ function FormulaireFlotte({ flotte }) {
           <div className={styles.actions}>
             <button type="submit" className={styles.primaire}
               disabled={enCours || !nom.trim() || (!vide && !valide)}>
-              {enCours ? 'Enregistrement…' : 'Enregistrer'}
+              {enCours ? 'Enregistrement…' : (flotte ? 'Enregistrer la zone' : 'Créer la flotte')}
             </button>
             {!enCours && <Link to="/gestion">Annuler</Link>}
           </div>
+          {flotte?.rayonMetres > 0 && (
+            <div className={styles.suppressionZone}>
+              <button type="button" disabled={enCours} onClick={() => setConfirmerZone(true)}>Supprimer la zone</button>
+              <p>Les alertes déjà enregistrées sont conservées.</p>
+            </div>
+          )}
         </form>
+        {confirmerZone && <ConfirmDialog titre="Supprimer la zone" libelleConfirmer="Supprimer la zone"
+          chargement={enCours} onAnnuler={() => setConfirmerZone(false)} onConfirmer={supprimerZone}>
+          Le contrôle des sorties sera désactivé pour cette flotte.
+        </ConfirmDialog>}
 
-        <FleetMap mode="edit" zone={zone} onClicCarte={choisirCentre}
-          hauteur={500} label="Choisir le centre de la zone autorisée" />
+
       </div>
     </>
   )
 }
+
+

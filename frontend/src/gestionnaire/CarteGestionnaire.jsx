@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { lireDateUtc } from '../api/alertes.js'
 import { messageErreur } from '../api/client.js'
 import { getFlotte, getPositionsFlotte } from '../api/flottes.js'
@@ -74,6 +74,14 @@ function ChargementFlotte({ id }) {
 
 function SuiviFlotte({ flotte, positionsInitiales }) {
   const [suivreId, setSuivreId] = useState(null)
+  const [recherche, setRecherche] = useState('')
+  const [masques, setMasques] = useState([])
+  const [notifMasquee, setNotifMasquee] = useState(null)
+  const [params, setParams] = useSearchParams()
+  const { alertes } = useOutletContext()
+  const historique = alertes?.find((alerte) => Number(alerte.flotteId) === flotte.id &&
+    String(alerte.id) === params.get('alerte') &&
+    Number.isFinite(alerte.latitudeSortie) && Number.isFinite(alerte.longitudeSortie))
   const zone = flotte.centreLatitude != null && flotte.centreLongitude != null
     && flotte.rayonMetres > 0
     ? {
@@ -85,7 +93,7 @@ function SuiviFlotte({ flotte, positionsInitiales }) {
 
   const vehicules = flotte.vehicules ?? []
   // Le hook existant ouvre les abonnements STOMP pour la flotte affichée.
-  const { positions, trajets, status } = useFleetSocket(flotte.id, {
+  const { positions, trajets, alerts, status } = useFleetSocket(flotte.id, {
     positionsInitiales,
     zone,
     vehicules: vehicules.map((vehicule) => ({
@@ -98,13 +106,22 @@ function SuiviFlotte({ flotte, positionsInitiales }) {
     const point = positions.get(vehicule.id)
     return { vehicule, point, horsZone: point ? estHorsZone(point, zone) : null }
   })
-  const marqueurs = lignes.flatMap(({ vehicule, point, horsZone }) => point ? [{
+  const marqueurs = lignes.flatMap(({ vehicule, point, horsZone }) => point && !masques.includes(vehicule.id) ? [{
     id: vehicule.id,
     latitude: point.latitude,
     longitude: point.longitude,
     libelle: vehicule.immatriculation,
     horsZone,
   }] : [])
+  const marquesCarte = historique ? [...marqueurs, {
+    id: 'sortie', latitude: historique.latitudeSortie, longitude: historique.longitudeSortie,
+    libelle: 'Position de sortie', horsZone: true,
+  }] : marqueurs
+  const notification = alerts.find((alerte) => alerte.type === 'OUVERTE')
+  const filtre = recherche.trim().toLocaleLowerCase('fr')
+  const visibles = lignes.filter(({ vehicule }) => [
+    vehicule.immatriculation, vehicule.conducteurPrenom, vehicule.conducteurNom,
+  ].filter(Boolean).join(' ').toLocaleLowerCase('fr').includes(filtre))
   const selection = lignes.find(({ vehicule }) => vehicule.id === suivreId)
   const datePosition = lireDateUtc(selection?.point?.recueA)
 
@@ -112,19 +129,34 @@ function SuiviFlotte({ flotte, positionsInitiales }) {
     <>
       <header className={styles.entete}>
         <div>
-          <h1>Carte en direct</h1>
           <p>{flotte.nom}</p>
+          <h1>Carte en direct</h1>
         </div>
         <PastilleTempsReel status={status} />
       </header>
 
       <div className={styles.suivi}>
         <section className={styles.vehicules}>
-          <h2>Véhicules</h2>
+          <div className={styles.ligneEntete}>
+            <h2>Véhicules</h2>
+            <button type="button" onClick={() => { setMasques([]); setRecherche('') }}>Tout afficher</button>
+          </div>
+          <input type="search" className={styles.recherche} aria-label="Rechercher un véhicule"
+            placeholder="Immatriculation, conducteur…" value={recherche}
+            onChange={(event) => setRecherche(event.target.value)} />
+          <p>Cochez les véhicules à afficher sur la carte.</p>
           {lignes.length === 0 && <p>Aucun véhicule dans cette flotte.</p>}
           <ul>
-            {lignes.map(({ vehicule, point, horsZone }) => (
+            {visibles.map(({ vehicule, point, horsZone }) => (
               <li key={vehicule.id}>
+                <label className={styles.visibilite}>
+                  <input type="checkbox" checked={!masques.includes(vehicule.id)}
+                    onChange={(event) => {
+                      const afficher = event.target.checked
+                      setMasques((ids) => afficher ? ids.filter((id) => id !== vehicule.id) : [...ids, vehicule.id])
+                    }} />
+                  Afficher {vehicule.immatriculation}
+                </label>
                 <button
                   className={styles.choixVehicule}
                   type="button"
@@ -133,6 +165,7 @@ function SuiviFlotte({ flotte, positionsInitiales }) {
                 >
                   {vehicule.immatriculation}
                 </button>
+                <span>{[vehicule.conducteurPrenom, vehicule.conducteurNom].filter(Boolean).join(' ') || 'Aucun conducteur'}</span>
                 <span>
                   {!point ? 'Position inconnue'
                     : horsZone == null ? 'Aucune zone définie'
@@ -154,6 +187,7 @@ function SuiviFlotte({ flotte, positionsInitiales }) {
                   <dd>{datePosition ? formatHeure.format(datePosition) : 'Heure indisponible'}</dd>
                 </dl>
               ) : <p>En attente d’une première position.</p>}
+              <Link to={`/gestion/vehicules/${flotte.id}?vehicule=${selection.vehicule.id}`}>Voir la fiche du véhicule</Link>
               <button type="button" className={styles.choixVehicule} onClick={() => setSuivreId(null)}>
                 Arrêter le suivi
               </button>
@@ -162,16 +196,34 @@ function SuiviFlotte({ flotte, positionsInitiales }) {
         </section>
         <FleetMap
           zone={zone}
-          vehicules={marqueurs}
-          trajets={trajets}
-          suivreId={suivreId}
+          vehicules={marquesCarte}
+          trajets={new Map([...trajets].filter(([id]) => !masques.includes(id)))}
+          suivreId={historique ? 'sortie' : suivreId}
           hauteur={560}
           legende
           readOnly
-        />
+        >
+          {historique && <button className={styles.alerteCarte} type="button" onClick={() => setParams({})}>Position de sortie · fermer</button>}
+          {notification && notification.alerteId !== notifMasquee && (
+            <section className={styles.alerteCarte} aria-label="Alerte de sortie">
+              <strong>{notification.titre ?? 'Sortie de zone'}</strong>
+              <p>{notification.message}</p>
+              <div className={styles.ligneEntete}>
+                <button type="button" onClick={() => {
+                  setParams({})
+                  setMasques((ids) => ids.filter((id) => id !== notification.vehiculeId))
+                  setSuivreId(notification.vehiculeId)
+                }}>Localiser</button>
+                <Link to={`/gestion/alertes/${flotte.id}`}>Journal des alertes</Link>
+                <button type="button" onClick={() => setNotifMasquee(notification.alerteId)}>Fermer</button>
+              </div>
+            </section>
+          )}
+        </FleetMap>
       </div>
     </>
   )
 }
+
 
 

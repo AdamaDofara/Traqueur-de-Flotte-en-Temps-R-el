@@ -62,6 +62,7 @@ export default function App() {
             <Route path="flottes/:flotteId/modifier" element={<EditionFlotteGestionnaire />} />
             <Route path="carte/:flotteId" element={<CarteGestionnaire />} />
             <Route path="vehicules/:flotteId" element={<VehiculesGestionnaire />} />
+            <Route path="alertes" element={<JournalAlertesGestionnaire />} />
             <Route path="alertes/:flotteId" element={<JournalAlertesGestionnaire />} />
             <Route path="*" element={<Navigate to="/gestion" replace />} />
           </Route>
@@ -76,5 +77,6 @@ export default function App() {
     </Suspense>
   )
 }
+
 
 

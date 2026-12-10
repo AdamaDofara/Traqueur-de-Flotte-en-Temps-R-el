@@ -109,3 +109,9 @@
   margin: 0 0 8px;
   font-variant-numeric: tabular-nums;
 }
+
+.ligneEntete { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.ligneEntete button { border:0; background:none; padding:0; color:#1452b4; font:inherit; cursor:pointer; }
+.recherche { box-sizing:border-box; width:100%; padding:8px; border:1px solid #c9d3e1; border-radius:8px; font:inherit; }
+.visibilite { font-size:.8rem; }
+.alerteCarte { max-width:min(330px,100%); background:white; color:#81310f; border:1px solid #f5bb9d; border-radius:10px; padding:12px; }
