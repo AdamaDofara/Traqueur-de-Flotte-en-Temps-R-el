@@ -16,6 +16,10 @@ Avant d'écrire les appels API, lis les DTO et contrôleurs du back pour utilise
 ## Proxy de dev (pas de CORS côté back)
 Dans `vite.config.js`, proxy de `/api`, `/flottes` et de l'endpoint WebSocket (avec `ws: true`) vers `http://localhost:8080`.
 
+## Lancement local (secrets dans `.env.properties`, pas de `$env:`)
+- Une fois : `Copy-Item .env.example.properties .env.properties` à la racine (fichier ignoré par git), puis renseigner `JWT_SECRET` (Base64 ≥ 32 octets, commande de génération dans le fichier) et `SIMULATEUR_API_KEY`.
+- Depuis la racine (les deux lisent `.env.properties` dans le dossier de lancement ; une variable d'environnement du même nom reste prioritaire) : back `.\mvnw spring-boot:run "-Dspring-boot.run.profiles=websocket-demo"` (MySQL démarré), simulateur `java .\simulateur\SimulateurApp.java`, front `cd frontend; npm run dev`.
+
 ## Design tokens (`src/styles/tokens.css`)
 - Fond : #F4F6F8 ; surface : #FFFFFF ; bordure : #E2E6EB ; texte : #0F1B2D ; texte secondaire : #4A5668 ; texte discret : #5F6B7A
 - Accent / zone / « dans la zone » : #1D5FD1 (fond clair #E8EFFC, texte foncé #123F91)

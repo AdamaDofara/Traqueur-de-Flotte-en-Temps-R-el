@@ -8,17 +8,28 @@ Il ne fait aucun contrôle de géofencing et n'envoie aucune alerte. Cette parti
 
 - Java 17 ou plus récent (le fichier se lance directement, sans compilation ni dépendance).
 - Le backend démarré avec le profil `websocket-demo` et accessible (par défaut `http://127.0.0.1:8080`).
-- La même clé `SIMULATEUR_API_KEY` dans l'environnement du backend et dans celui du simulateur.
+- Un fichier `.env.properties` à la racine du projet, avec `JWT_SECRET` et `SIMULATEUR_API_KEY` (voir ci-dessous). Le backend et le simulateur lisent la même clé dans ce fichier.
 - Au moins une flotte avec une zone définie (`centreLatitude`, `centreLongitude`, `rayonMetres`) et un véhicule associé à un conducteur (compte actif).
 
 ## Lancement
 
-À la racine du dépôt, avec la même clé que le backend :
+Une seule fois, créer `.env.properties` à partir de l'exemple (le fichier est ignoré par git), puis y remplacer les deux valeurs (la commande qui génère `JWT_SECRET` est dans le fichier) :
 
 ```powershell
-$env:SIMULATEUR_API_KEY = "la-meme-cle-que-le-backend"
+Copy-Item .env.example.properties .env.properties
+```
+
+Ensuite, sans aucune variable `$env:`, à la racine du dépôt :
+
+```powershell
+# Terminal 1 : backend (MySQL démarré)
+.\mvnw spring-boot:run "-Dspring-boot.run.profiles=websocket-demo"
+
+# Terminal 2 : simulateur
 java .\simulateur\SimulateurApp.java
 ```
+
+Les deux programmes lisent `.env.properties` dans le dossier de lancement : il faut donc les lancer depuis la racine du projet. Une variable d'environnement `SIMULATEUR_API_KEY` (ou `JWT_SECRET` pour le backend), si elle est définie, reste prioritaire sur le fichier.
 
 Pour viser un autre backend, passez son URL en argument :
 
@@ -98,7 +109,8 @@ Les constantes se modifient en tête de [SimulateurApp.java](SimulateurApp.java)
 
 ## Dépannage
 
-- `Erreur (rafraîchissement) : ... HTTP 401` : clé absente ou différente de celle du backend.
+- `SIMULATEUR_API_KEY introuvable` : pas de `.env.properties` dans le dossier courant (lancer depuis la racine) et pas de variable d'environnement.
+- `Erreur (rafraîchissement) : ... HTTP 401` : clé différente de celle du backend (une variable `$env:SIMULATEUR_API_KEY` restée dans l'un des terminaux est prioritaire sur le fichier : `Remove-Item Env:SIMULATEUR_API_KEY`).
 - `... HTTP 503` : le backend n'a pas de `SIMULATEUR_API_KEY`.
 - `... HTTP 404` : le backend ne tourne pas avec le profil `websocket-demo`.
 - `Erreur (rafraîchissement) : ...` (autre) : backend injoignable.

@@ -1,7 +1,12 @@
+import java.io.IOException;
+import java.io.Reader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -11,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Executors;
@@ -137,11 +143,38 @@ public class SimulateurApp {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }
 
+    /** Même fichier que le back (spring.config.import), relatif au dossier de lancement. */
+    static final Path FICHIER_SECRETS = Path.of(".env.properties");
+
+    /**
+     * Clé partagée avec le back : la variable d'environnement SIMULATEUR_API_KEY est prioritaire,
+     * sinon la valeur de .env.properties s'il existe. Renvoie null si aucune n'est renseignée.
+     */
+    static String lireCleApi() {
+        String cle = System.getenv("SIMULATEUR_API_KEY");
+        if (cle != null && !cle.isBlank()) {
+            return cle.trim();
+        }
+        if (!Files.isRegularFile(FICHIER_SECRETS)) {
+            return null;
+        }
+        Properties secrets = new Properties();
+        try (Reader lecteur = Files.newBufferedReader(FICHIER_SECRETS, StandardCharsets.UTF_8)) {
+            secrets.load(lecteur);
+        } catch (IOException e) {
+            System.err.println("Lecture de " + FICHIER_SECRETS + " impossible : " + e.getMessage());
+            return null;
+        }
+        cle = secrets.getProperty("SIMULATEUR_API_KEY");
+        return cle == null || cle.isBlank() ? null : cle.trim();
+    }
+
     public static void main(String[] args) {
         String url = args.length > 0 ? args[0] : BASE_URL_DEFAUT;
-        String cleApi = System.getenv("SIMULATEUR_API_KEY");
-        if (cleApi == null || cleApi.isBlank()) {
-            System.err.println("Configure SIMULATEUR_API_KEY avant le lancement.");
+        String cleApi = lireCleApi();
+        if (cleApi == null) {
+            System.err.println("SIMULATEUR_API_KEY introuvable : renseigne-la dans " + FICHIER_SECRETS
+                    + " (lancement depuis la racine du projet) ou en variable d'environnement.");
             return;
         }
         SimulateurApp app = new SimulateurApp(url, cleApi);
