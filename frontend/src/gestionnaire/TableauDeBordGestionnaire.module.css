@@ -113,3 +113,36 @@
 .paginationOfficielle { display:flex; align-items:center; justify-content:space-between; padding:12px; }
 .paginationOfficielle button:disabled { opacity:.5; }
 @media (max-width:1050px) { .accueil { grid-template-columns:minmax(0,1fr); } }
+
+.actionsFlotte {
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:8px;
+  margin-top:16px;
+}
+.actionsFlotte a, .actionsFlotte button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  min-width:0;
+  overflow-wrap:anywhere;
+  font:inherit;
+  font-weight:650;
+}
+.dangerFlotte {
+  padding:8px 12px;
+  border:1px solid #f0ad9c;
+  border-radius:8px;
+  background:white;
+  color:#94350e;
+  cursor:pointer;
+}
+.dangerFlotte:hover { background:#fff3ef; }
+.actionsFlotte a:focus-visible, .dangerFlotte:focus-visible {
+  outline:2px solid #1452b4;
+  outline-offset:2px;
+}
+@media (max-width:420px) {
+  .actionsFlotte { grid-template-columns:1fr; }
+}
