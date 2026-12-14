@@ -1,177 +1,127 @@
-import { useEffect, useState } from 'react'
-import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
-import { getAlertesFlotte } from '../api/alertes.js'
-import { getFlottes } from '../api/flottes.js'
+import { useState } from 'react'
+import { Link, useOutletContext } from 'react-router-dom'
+import { lireDateUtc } from '../api/alertes.js'
 import { messageErreur } from '../api/client.js'
-import { Chargement, ErreurBloc, EtatVide } from '../components/ui/Etats.jsx'
-import SuppressionFlotteDialog from '../components/SuppressionFlotteDialog.jsx'
+import { useAuth } from '../auth/useAuth.js'
 import Icon from '../components/Icon.jsx'
+import SuppressionFlotteDialog from '../components/SuppressionFlotteDialog.jsx'
+import { Chargement, ErreurBloc, EtatVide } from '../components/ui/Etats.jsx'
 import styles from './TableauDeBordGestionnaire.module.css'
 
-const destinations = {
-  '/gestion/vehicules/:flotteId': 'Véhicules',
-  '/gestion/carte/:flotteId': 'Carte',
-  '/gestion/flottes/:flotteId/modifier': 'Zones',
-  '/gestion/alertes/:flotteId': 'Journal des alertes',
-}
-const formatNombre = new Intl.NumberFormat('fr-FR')
-
-function Compteur({ titre, valeur, icone, tonalite, badge }) {
-  return (
-    <div className={styles.indicateur}>
-      <span className={styles[tonalite]}><Icon nom={icone} taille={24} /></span>
-      <dl>
-        <dt>{titre}</dt>
-        <dd>{valeur}{badge && <small className={styles[tonalite]}>{badge}</small>}</dd>
-      </dl>
-    </div>
-  )
-}
-
-const raccourcis = [
-  ['/gestion/vehicules/:flotteId', 'voiture', 'bleu', 'Consulter et gérer les véhicules'],
-  ['/gestion/alertes/:flotteId', 'cloche', 'orange', 'Consulter les sorties et les retours en zone'],
-]
-
-function AccesRapides({ flottes }) {
-  if (!flottes.length) return null
-  return (
-    <section className={styles.panneau} aria-labelledby="titre-acces-rapides">
-      <h2 id="titre-acces-rapides">Accès rapides</h2>
-      <div className={styles.raccourcis}>
-        {raccourcis.map(([chemin, icone, tonalite, description]) => (
-          <Link className={styles.raccourci} key={chemin} to={flottes.length === 1
-            ? chemin.replace(':flotteId', flottes[0].id)
-            : `/gestion?ouvrir=${encodeURIComponent(chemin)}#mes-flottes`}>
-            <span className={styles[tonalite]}><Icon nom={icone} taille={22} /></span>
-            <span><strong>{destinations[chemin]}</strong><small>{description}</small></span>
-            <Icon nom="chevronDroite" taille={18} />
-          </Link>
-        ))}
-      </div>
-    </section>
-  )
-}
+const nombre = new Intl.NumberFormat('fr-FR')
+const heure = new Intl.DateTimeFormat('fr-FR', { timeStyle: 'medium' })
 
 export default function TableauDeBordGestionnaire() {
-  const [params] = useSearchParams()
-  const rafraichirMenu = useOutletContext()
-  const demande = params.get('ouvrir')
-  const cible = Object.hasOwn(destinations, demande) ? demande : null
-  const [tentative, setTentative] = useState(0)
-  const [resultat, setResultat] = useState(null)
-  const [alertes, setAlertes] = useState(null)
-  const [flotteASupprimer, setFlotteASupprimer] = useState(null)
+  const { utilisateur } = useAuth()
+  const { liste, alertes, erreurAlertes, rafraichirMenu, rafraichirAlertes } = useOutletContext()
+  const [suppression, setSuppression] = useState(null)
   const [confirmation, setConfirmation] = useState('')
-  const recharger = () => setTentative((valeur) => valeur + 1)
+  if (!liste) return <Chargement texte="Chargement des flottes…" />
+  if (liste.erreur) return <ErreurBloc message={messageErreur(liste.erreur)} onReessayer={rafraichirMenu} />
 
-  useEffect(() => {
-    let actif = true
-    getFlottes().then(
-      (flottes) => { if (actif) setResultat({ tentative, flottes }) },
-      (erreur) => { if (actif) setResultat({ tentative, erreur: messageErreur(erreur) }) },
-    )
-    return () => { actif = false }
-  }, [tentative])
-
-  useEffect(() => {
-    if (resultat?.tentative !== tentative || resultat.erreur) return undefined
-    let actif = true
-    Promise.all(resultat.flottes.map((flotte) => getAlertesFlotte(flotte.id))).then(
-      (listes) => {
-        if (actif) setAlertes({
-          tentative,
-          total: listes.flat().filter((alerte) => !alerte.horodatageEntree).length,
-        })
-      },
-      () => { if (actif) setAlertes({ tentative, total: null }) },
-    )
-    return () => { actif = false }
-  }, [resultat, tentative])
-
-  const alertesOuvertes = alertes?.tentative === tentative ? alertes.total : null
-  const chargement = resultat?.tentative !== tentative
-  const flottes = resultat?.flottes ?? []
+  const flottes = liste.flottes
   const total = flottes.reduce((somme, flotte) => somme + flotte.nombreVehicules, 0)
   const actifs = flottes.reduce((somme, flotte) => somme + flotte.nombreVehiculesActifs, 0)
+  const maintenant = new Date()
+  const debut = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate())
+  const aujourdhui = alertes?.filter((alerte) => {
+    const date = lireDateUtc(alerte.horodatageSortie)
+    return date && date >= debut && date <= maintenant
+  })
+  const ouvertes = alertes?.filter((alerte) => !alerte.horodatageEntree)
+  const recentes = [...(alertes ?? [])].sort((a, b) => Date.parse(b.horodatageSortie) - Date.parse(a.horodatageSortie)).slice(0, 3)
 
   return (
     <main className={styles.page}>
       <header className={styles.entete}>
-        <h1>Tableau de bord</h1>
-        {!chargement && !resultat.erreur && flottes.length < 2 && (
-          <Link className={styles.primaire} to="/gestion/flottes/nouvelle">Créer une flotte</Link>
-        )}
+        <div><p>Bonjour {utilisateur.prenom}</p><h1>Tableau de bord</h1></div>
+        <div className={styles.creation}>
+          {flottes.length < 2 ? (
+            <Link to="/gestion/flottes/nouvelle" className={styles.primaire}>＋ Créer une flotte</Link>
+          ) : <button className={styles.primaire} type="button" disabled>＋ Créer une flotte</button>}
+          <small>2 flottes maximum par gestionnaire</small>
+        </div>
       </header>
       {confirmation && <p role="status">{confirmation}</p>}
-      {chargement ? <Chargement texte="Chargement des flottes…" /> : resultat.erreur ? (
-        <ErreurBloc message={resultat.erreur} onReessayer={recharger} />
-      ) : (
-        <>
-          <div className={styles.cartesIndicateurs}>
-            <Compteur titre="Véhicules (total)" valeur={total} icone="voiture" tonalite="bleu" />
-            <Compteur titre="Véhicules actifs" valeur={actifs} icone="voiture" tonalite="vert"
-              badge={total > 0 ? `${Math.round(actifs * 100 / total)} %` : null} />
-            <Compteur titre="Alertes de zone ouvertes" valeur={alertesOuvertes ?? '—'}
-              icone="epingle" tonalite="orange" />
-            <Compteur titre="Flottes" valeur={flottes.length} icone="camion" tonalite="bleu" />
+      <dl className={styles.compteursOfficiels}>
+        <div><dt>Véhicules actifs</dt><dd>{actifs} <small>/ {total}</small></dd><p>Véhicules avec conducteur associé</p></div>
+        <div><dt>Hors zone en ce moment</dt><dd className={styles.horsZone}>{ouvertes ? new Set(ouvertes.map((alerte) => alerte.vehiculeId)).size : '—'}</dd><p>Véhicules avec une alerte en cours</p></div>
+        <div><dt>Alertes aujourd’hui</dt><dd>{aujourdhui?.length ?? '—'}</dd><p>Sorties de zone enregistrées</p></div>
+        <div><dt>Conducteurs associés</dt><dd>{actifs}</dd><p>Seuls les véhicules avec conducteur sont simulés</p></div>
+      </dl>
+
+      <div className={styles.accueil}>
+        <section>
+          <h2>Mes flottes</h2>
+          {!flottes.length && <EtatVide titre="Vous n’avez pas encore de flotte" />}
+          <div className={styles.fiches}>
+            {flottes.map((flotte) => {
+              const carte = `/gestion/carte/${flotte.id}`
+              const zone = `/gestion/flottes/${flotte.id}/modifier`
+              const configuree = flotte.rayonMetres > 0 && flotte.centreLatitude != null && flotte.centreLongitude != null
+              const dernierJour = alertes?.filter((a) => Number(a.flotteId) === flotte.id &&
+                (lireDateUtc(a.horodatageSortie)?.getTime() ?? 0) >= maintenant.getTime() - 86400000).length
+              return (
+                <article className={styles.panneau} key={flotte.id}>
+                  <div className={styles.titrePanneau}>
+                    <h3>{flotte.nom}</h3>
+                    <details className={styles.options}>
+                      <summary aria-label={`Actions pour ${flotte.nom}`}>⋯</summary>
+                      <Link to={zone}>Modifier</Link>
+                      <button type="button" onClick={(event) => {
+                        event.currentTarget.closest('details').open = false
+                        setSuppression(flotte)
+                      }}>Supprimer</button>
+                    </details>
+                  </div>
+                  <p className={configuree ? styles.zoneDefinie : styles.horsZone}>
+                    {configuree ? <><Icon nom="zone" taille={17} /> Zone · rayon {nombre.format(flotte.rayonMetres)} m</> : 'Aucune zone définie'}
+                  </p>
+                  <dl className={styles.statFlotte}>
+                    <div><dt>Véhicules</dt><dd>{flotte.nombreVehicules}</dd></div>
+                    <div><dt>Actifs</dt><dd>{flotte.nombreVehiculesActifs}</dd></div>
+                    <div><dt>Alertes 24 h</dt><dd>{dernierJour ?? '—'}</dd></div>
+                  </dl>
+                  {!configuree && <p className={styles.avertissement}>Aucun contrôle de sortie n’est actif tant que la zone n’est pas tracée.</p>}
+                  <div className={styles.actions}>
+                    <Link className={styles.primaire} to={configuree ? carte : zone}>{configuree ? 'Ouvrir la carte' : 'Définir la zone'}</Link>
+                    <Link className={styles.secondaire} to={configuree ? `/gestion/vehicules/${flotte.id}` : carte}>{configuree ? 'Véhicules' : 'Ouvrir la carte'}</Link>
+                  </div>
+                </article>
+              )
+            })}
           </div>
-          <section id="mes-flottes" className={styles.panneau}>
-            <h2>Mes flottes</h2>
-            {cible && flottes.length > 0 && <p>Choisissez une flotte pour ouvrir {destinations[cible]}.</p>}
-            {flottes.length === 0 ? <EtatVide titre="Vous n’avez pas encore de flotte" /> : (
-              <div className={styles.tableau}>
-                <table>
-                  <thead><tr>
-                    <th scope="col">Flotte</th><th scope="col">Zone</th>
-                    <th scope="col">Véhicules</th><th scope="col">Actifs</th><th scope="col">Actions</th>
-                  </tr></thead>
-                  <tbody>
-                    {flottes.map((flotte) => {
-                      const suivi = `/gestion/flottes/${flotte.id}`
-                      return (
-                        <tr key={flotte.id}>
-                          <th scope="row"><Link className={styles.nomFlotte} to={suivi}><Icon nom="camion" taille={19} />{flotte.nom}</Link></th>
-                          <td><span className={styles.zoneTableau}><Icon nom="zone" taille={18} />{flotte.rayonMetres > 0 ? `${formatNombre.format(flotte.rayonMetres)} m` : 'Non définie'}</span></td>
-                          <td>{flotte.nombreVehicules}</td>
-                          <td><span className={styles.badgeActif}>{flotte.nombreVehiculesActifs}</span></td>
-                          <td>
-                            <div className={styles.actions}>
-                              <Link className={styles.primaire} to={cible ? cible.replace(':flotteId', flotte.id) : suivi}>
-                                {cible ? `Ouvrir · ${destinations[cible]}` : 'Ouvrir la flotte'}
-                              </Link>
-                              <details className={styles.options}>
-                                <summary aria-label={`Actions pour ${flotte.nom}`}>⋯</summary>
-                                <Link to={`${suivi}/modifier`}>Modifier</Link>
-                                <button type="button" onClick={(event) => {
-                                  event.currentTarget.closest('details').open = false
-                                  setFlotteASupprimer(flotte)
-                                }}>Supprimer</button>
-                              </details>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+        </section>
+
+        <section className={styles.panneau}>
+          <div className={styles.titrePanneau}><h2>Dernières alertes</h2><Link to="/gestion/alertes">Voir le journal</Link></div>
+          {erreurAlertes ? <ErreurBloc message={messageErreur(erreurAlertes)} onReessayer={rafraichirAlertes} /> :
+            !alertes ? <Chargement texte="Chargement des alertes…" /> :
+            !recentes.length ? <p>Aucune alerte enregistrée.</p> : (
+              <ul className={styles.alertes}>
+                {recentes.map((alerte) => {
+                  const date = lireDateUtc(alerte.horodatageSortie)
+                  const conducteur = [alerte.conducteurPrenom, alerte.conducteurNom].filter(Boolean).join(' ')
+                  return (
+                    <li key={alerte.id}>
+                      <div className={styles.titrePanneau}>
+                        <strong>{alerte.immatriculation ?? `Véhicule ${alerte.vehiculeId}`}</strong>
+                        {date && <time dateTime={date.toISOString()}>{heure.format(date)}</time>}
+                      </div>
+                      <span>{conducteur && `${conducteur} · `}sortie de zone{!alerte.horodatageEntree && ' · en cours'}</span>
+                    </li>
+                  )
+                })}
+              </ul>
             )}
-          </section>
-          <AccesRapides flottes={flottes} />
-        </>
-      )}
-      {flotteASupprimer && (
-        <SuppressionFlotteDialog flotte={flotteASupprimer} onAnnuler={() => setFlotteASupprimer(null)}
-          onSupprimee={() => {
-            setConfirmation(`La flotte « ${flotteASupprimer.nom} » a été supprimée.`)
-            setFlotteASupprimer(null)
-            recharger()
-            rafraichirMenu()
-          }} />
-      )}
+        </section>
+      </div>
+      {suppression && <SuppressionFlotteDialog flotte={suppression} onAnnuler={() => setSuppression(null)}
+        onSupprimee={() => {
+          setConfirmation(`La flotte « ${suppression.nom} » a été supprimée.`)
+          setSuppression(null)
+          rafraichirMenu()
+        }} />}
     </main>
   )
 }
-
-

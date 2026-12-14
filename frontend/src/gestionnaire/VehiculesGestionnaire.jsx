@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams, useOutletContext } from 'react-router-dom'
 import { messageErreur } from '../api/client.js'
-import { getFlotte } from '../api/flottes.js'
+import { estHorsZone, zoneDepuis } from '../utils/geo.js'
+import { useFleetSocket } from '../realtime/useFleetSocket.js'
+import { lireDateUtc } from '../api/alertes.js'
+import { getFlotte, getPositionsFlotte } from '../api/flottes.js'
 import { rechercherConducteur } from '../api/users.js'
 import {
   associerConducteur, creerVehicule, dissocierConducteur, getVehiculesFlotte,
@@ -41,9 +44,9 @@ function VehiculesFlotte({ id }) {
     let pageOuverte = true
 
     // Le client API ajoute le JWT. Spring vérifie les droits sur la flotte.
-    Promise.all([getFlotte(id), getVehiculesFlotte(id)]).then(
-      ([flotte, vehicules]) => {
-        if (pageOuverte) setResultat({ tentative, flotte, vehicules })
+    Promise.all([getFlotte(id), getVehiculesFlotte(id), getPositionsFlotte(id)]).then(
+      ([flotte, vehicules, positions]) => {
+        if (pageOuverte) setResultat({ tentative, flotte, vehicules, positions })
       },
       (erreur) => {
         if (pageOuverte) setResultat({ tentative, erreur: messageErreur(erreur) })
@@ -73,8 +76,8 @@ function VehiculesFlotte({ id }) {
 
       <header className={styles.entete}>
         <div>
-          <h1>Véhicules</h1>
           {resultat?.flotte && <p>{resultat.flotte.nom}</p>}
+          <h1>Véhicules</h1>
         </div>
         <div className={styles.actions}>
           <button type="button" onClick={actualiser} disabled={chargement || !!action}>
@@ -114,7 +117,7 @@ function VehiculesFlotte({ id }) {
       ) : resultat.vehicules.length === 0 ? (
         <EtatVide titre="Aucun véhicule dans cette flotte" />
       ) : (
-        <ListeVehicules vehicules={resultat.vehicules} bloque={!!action} onAction={ouvrir}
+        <ListeVehicules flotte={resultat.flotte} positionsInitiales={resultat.positions} vehicules={resultat.vehicules} bloque={!!action} onAction={ouvrir}
           recherche={recherche} setRecherche={setRecherche} etat={etat} setEtat={setEtat}
           type={type} setType={setType} />
       )}
@@ -126,7 +129,7 @@ function normaliser(texte) {
   return texte.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr')
 }
 
-function ListeVehicules({ vehicules, bloque, onAction, recherche, setRecherche, etat, setEtat, type, setType }) {
+function ListeVehicules({ flotte, positionsInitiales, vehicules, bloque, onAction, recherche, setRecherche, etat, setEtat, type, setType }) {
   const terme = normaliser(recherche.trim())
   const visibles = vehicules.filter((vehicule) => {
     const texte = [vehicule.immatriculation, vehicule.conducteurPrenom, vehicule.conducteurNom]
@@ -173,66 +176,78 @@ function ListeVehicules({ vehicules, bloque, onAction, recherche, setRecherche, 
       {visibles.length === 0 ? (
         <EtatVide titre="Aucun véhicule ne correspond aux filtres" />
       ) : (
-        <TableauVehicules vehicules={visibles} bloque={bloque} onAction={onAction} />
+        <TableauVehicules flotte={flotte} positionsInitiales={positionsInitiales} vehicules={visibles} bloque={bloque} onAction={onAction} />
       )}
     </>
   )
 }
 
-function TableauVehicules({ vehicules, bloque, onAction }) {
-  function choisirAction(event, action, vehicule) {
-    event.currentTarget.closest('details').open = false
-    onAction(action, vehicule)
-  }
+function TableauVehicules({ flotte, positionsInitiales, vehicules, bloque, onAction }) {
+  const [params, setParams] = useSearchParams()
+  const { alertes } = useOutletContext()
+  const zone = zoneDepuis(flotte)
+  const { positions } = useFleetSocket(flotte.id, { positionsInitiales, zone, vehicules: flotte.vehicules })
+  const choisi = vehicules.find((v) => String(v.id) === params.get('vehicule')) ?? vehicules[0]
+  const alertesLiees = (alertes ?? []).filter((a) => Number(a.flotteId) === flotte.id && a.vehiculeId === choisi?.id)
+    .sort((a, b) => lireDateUtc(b.horodatageSortie) - lireDateUtc(a.horodatageSortie)).slice(0, 3)
+  const conducteur = (v) => [v.conducteurPrenom, v.conducteurNom].filter(Boolean).join(' ')
+  const date = (valeur) => lireDateUtc(valeur)?.toLocaleString('fr-FR') ?? '—'
+
   return (
-    <div className={styles.tableau}>
-      <table aria-label="Véhicules de la flotte">
-        <thead>
-          <tr>
-            <th scope="col">Immatriculation</th>
-            <th scope="col">Type</th>
-            <th scope="col">Conducteur associé</th>
-            <th scope="col">État</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {vehicules.map((vehicule) => {
-            const nom = [vehicule.conducteurPrenom, vehicule.conducteurNom]
-              .filter(Boolean).join(' ')
-            const associe = vehicule.conducteurId != null
-            return (
-              <tr key={vehicule.id}>
-                <th scope="row">{vehicule.immatriculation}</th>
-                <td>{LIBELLES_TYPE[vehicule.type] ?? vehicule.type}</td>
-                <td>{associe ? nom || `Conducteur n° ${vehicule.conducteurId}` : 'Aucun conducteur'}</td>
-                <td>
-                  <span className={vehicule.actif ? styles.actif : styles.inactif}>
-                    {vehicule.actif ? 'Actif' : 'Inactif'}
-                  </span>
-                </td>
-                <td>
-                  <details className={styles.menuActions}>
-                    <summary aria-label={`Actions pour ${vehicule.immatriculation}`}
-                      aria-disabled={bloque}
-                      onClick={(event) => { if (bloque) event.preventDefault() }}>⋯</summary>
-                    <div className={styles.actions}>
-                    <button type="button" disabled={bloque}
-                      onClick={(event) => choisirAction(event, 'modifier', vehicule)}>Modifier</button>
-                    <button type="button" disabled={bloque}
-                      onClick={(event) => choisirAction(event, associe ? 'dissocier' : 'associer', vehicule)}>
-                      {associe ? 'Dissocier' : 'Associer un conducteur'}
-                    </button>
-                    <button type="button" className={styles.danger} disabled={bloque}
-                      onClick={(event) => choisirAction(event, 'supprimer', vehicule)}>Supprimer</button>
-                    </div>
-                  </details>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+    <div className={styles.detailGrille}>
+      <div className={styles.tableau}>
+        <table aria-label="Véhicules de la flotte">
+          <thead><tr>
+            <th scope="col">Immatriculation</th><th scope="col">Type</th><th scope="col">Conducteur</th>
+            <th scope="col">État</th><th scope="col">Zone</th><th scope="col">Dernière position</th>
+          </tr></thead>
+          <tbody>
+            {vehicules.map((v) => {
+              const point = positions.get(v.id)
+              const horsZone = estHorsZone(point, zone)
+              return (
+                <tr key={v.id} className={choisi?.id === v.id ? styles.ligneChoisie : undefined}>
+                  <th scope="row"><button className={styles.lienTexte} type="button" disabled={bloque}
+                    aria-pressed={choisi?.id === v.id} onClick={() => setParams({ vehicule: String(v.id) })}>{v.immatriculation}</button></th>
+                  <td>{LIBELLES_TYPE[v.type] ?? v.type}</td>
+                  <td>{conducteur(v) || 'Aucun conducteur'}</td>
+                  <td><span className={v.actif ? styles.actif : styles.inactif}>{v.actif ? 'Actif' : 'Inactif'}</span></td>
+                  <td>{horsZone == null ? '—' : horsZone ? 'Hors zone' : 'Dans la zone'}</td>
+                  <td>{point ? date(point.recueA) : v.actif ? 'Aucune position' : 'Non simulé'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {choisi && (
+        <aside className={styles.fiche}>
+          <p>FICHE VÉHICULE</p>
+          <h2>{choisi.immatriculation}</h2>
+          <p>{LIBELLES_TYPE[choisi.type] ?? choisi.type} · {choisi.actif ? 'Actif' : 'Inactif'}</p>
+          <div className={styles.blocConducteur}>
+            <strong>Conducteur associé</strong>
+            <p>{conducteur(choisi) || 'Aucun conducteur'}</p>
+            <button type="button" disabled={bloque}
+              onClick={() => onAction(choisi.conducteurId == null ? 'associer' : 'dissocier', choisi)}>
+              {choisi.conducteurId == null ? 'Associer un conducteur' : 'Dissocier'}
+            </button>
+          </div>
+          <h3>Alertes liées</h3>
+          {!alertesLiees.length && <p>{alertes ? 'Aucune alerte liée.' : 'Historique indisponible pour le moment.'}</p>}
+          {alertesLiees.map((a) => (
+            <p className={styles.alerteFiche} key={a.id}>
+              <strong>Sortie {date(a.horodatageSortie)}</strong><br />
+              {a.horodatageEntree ? `Retour en zone ${date(a.horodatageEntree)}` : 'Toujours hors zone'}
+              {a.latitudeSortie != null && a.longitudeSortie != null && <><br />{a.latitudeSortie}, {a.longitudeSortie}</>}
+            </p>
+          ))}
+          <div className={styles.actions}>
+            <button type="button" disabled={bloque} onClick={() => onAction('modifier', choisi)}>Modifier</button>
+            <button type="button" disabled={bloque} className={styles.danger} onClick={() => onAction('supprimer', choisi)}>Supprimer le véhicule</button>
+          </div>
+        </aside>
+      )}
     </div>
   )
 }
@@ -395,4 +410,5 @@ function DissocierConducteur({ vehicule, onAnnuler, onDissocie }) {
     </ConfirmDialog>
   )
 }
+
 

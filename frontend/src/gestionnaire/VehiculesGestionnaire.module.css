@@ -192,3 +192,16 @@
   background: white;
   font: inherit;
 }
+
+.detailGrille { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(245px,1fr); align-items:start; gap:18px; }
+.fiche { padding:18px; border:1px solid #dce3ed; border-radius:12px; background:white; }
+.fiche h2,.fiche p:first-child { margin:0; }
+.fiche button { padding:7px 10px; background:white; border:1px solid #b9c9dd; border-radius:8px; color:inherit; font:inherit; }
+.blocConducteur { margin-top:14px; padding:12px; border-radius:10px; background:#f3f5f8; }
+.alerteFiche { border:1px solid #f5bb9d; border-radius:8px; padding:8px; background:#fff7f2; }
+.ligneChoisie { background:#edf3fd; }
+.lienTexte { padding:0; background:none; border:0; color:#1452b4; text-decoration:underline; font:inherit; cursor:pointer; }
+@media (max-width:1050px) { .detailGrille { grid-template-columns:minmax(0,1fr); } }
+
+.initiales { display:inline-grid; width:32px; height:32px; place-items:center; border-radius:50%; background:#dce7fa; color:#174187; }
+.actionsCellule button { border:1px solid #dce3ed; border-radius:8px; padding:7px 10px; background:white; color:#94350e; font:inherit; }

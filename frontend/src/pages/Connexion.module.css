@@ -38,3 +38,5 @@
   padding: 10px 0;
   font-weight: 600;
 }
+
+.lienRecuperation { padding:0; border:0; background:none; color:#1452b4; font:inherit; text-decoration:underline; cursor:pointer; }

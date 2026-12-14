@@ -7,7 +7,7 @@
 
 .edition {
   display: grid;
-  grid-template-columns: minmax(240px, 350px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
   gap: 20px;
   align-items: start;
 }
@@ -73,3 +73,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.aideCarte { display:inline-block; margin:12px 50px; padding:8px 12px; background:white; border:1px solid #dce3ed; border-radius:8px; color:#44546a; }
+.page > p { margin:0; color:#536174; }
+.page > h1 { margin:6px 0 20px; }
+
+.suppressionZone { padding-top:14px; border-top:1px solid #dce3ed; }
+.suppressionZone button { color:#94350e; border-color:#f5bb9d; }
+.suppressionZone p { margin:8px 0 0; color:#536174; }

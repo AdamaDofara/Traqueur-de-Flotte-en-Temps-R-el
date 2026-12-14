@@ -82,7 +82,7 @@ public class VehiculeService {
 
         return vehiculeRepository.findByFlotteId(flotteId)
                 .stream()
-                .map(this::convertirEnDTO)
+                .map(vehicule -> convertirEnDTO(vehicule, true))
                 .toList();
     }
 
@@ -305,6 +305,10 @@ public class VehiculeService {
 
     // Conversion Entity -> DTO
     private VehiculeResponseDTO convertirEnDTO(Vehicule vehicule) {
+        return convertirEnDTO(vehicule, false);
+    }
+
+    private VehiculeResponseDTO convertirEnDTO(Vehicule vehicule, boolean inclureContact) {
 
         Long flotteId = null;
         Long conducteurId = null;
@@ -329,6 +333,9 @@ public class VehiculeService {
         if (conducteur != null) {
             dto.setConducteurPrenom(conducteur.getPrenom());
             dto.setConducteurNom(conducteur.getNom());
+            if (inclureContact) {
+                dto.renseignerContactConducteur(conducteur.getEmail(), conducteur.getTelephone());
+            }
         }
         return dto;
     }
