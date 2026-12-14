@@ -33,7 +33,7 @@ Tous les serveurs d’une même application doivent partager la même clé. En p
 
 ## Endpoints
 
-Les exemples utilisent `http://localhost:8080` comme origine. Les réponses d’erreur métier suivent le format `{"erreur":"..."}`. Une requête JSON mal formée peut également être rejetée par Spring avant le traitement métier.
+Les exemples utilisent `http://localhost:8080` comme origine. Les réponses d’erreur métier suivent le format `{"erreur":"..."}` ; quand l’erreur porte sur un champ précis (modification du profil et du mot de passe), `"champ"` le nomme : `{"erreur":"Cette adresse email est déjà utilisée.","champ":"email"}`. Une requête JSON mal formée peut également être rejetée par Spring avant le traitement métier.
 
 ### UC01 - Inscription
 
@@ -128,7 +128,7 @@ Réponse `200 OK`: même schéma de profil public que celui présenté à l’in
 }
 ```
 
-`nom`, `prenom` et `email` sont requis. `telephone` est facultatif; s’il est absent, la valeur actuelle est conservée. Réponse `200 OK` avec le profil à jour. Erreurs: `400`, `401`, `403`, `404` ou `409` si une adresse email ou un téléphone unique est déjà utilisé.
+`nom`, `prenom` et `email` sont requis. `telephone` est facultatif; s’il est absent, la valeur actuelle est conservée; s’il est vide, il est effacé. Le rôle et l’état du compte ne sont jamais modifiés par cette route. Réponse `200 OK` avec le profil à jour. Erreurs: `400` (`champ` : `nom`, `prenom` ou `email`), `401`, `403`, `404` ou `409` si une adresse email ou un téléphone unique est déjà utilisé (`champ` : `email` ou `telephone`).
 
 ### UC06 - Changer son mot de passe
 
@@ -136,7 +136,7 @@ Réponse `200 OK`: même schéma de profil public que celui présenté à l’in
 
 ```json
 {
-  "ancienMotDePasse": "Secret123",
+  "motDePasseActuel": "Secret123",
   "nouveauMotDePasse": "AutreSecret123"
 }
 ```
@@ -147,7 +147,7 @@ Réponse `200 OK`:
 {"message":"Le mot de passe a été modifié."}
 ```
 
-Erreurs: `400 Bad Request` si l’ancien mot de passe est incorrect, si le nouveau fait moins de 8 caractères ou s’il est identique à l’ancien; `401`, `403` ou `404` selon l’accès et l’existence du compte.
+L’ancien nom de champ `ancienMotDePasse` reste accepté. Erreurs: `400 Bad Request` si le mot de passe actuel est incorrect (`champ` : `motDePasseActuel`), si le nouveau fait moins de 8 caractères ou s’il est identique à l’ancien (`champ` : `nouveauMotDePasse`); `401`, `403` ou `404` selon l’accès et l’existence du compte.
 
 ### UC07 - Mot de passe oublié et réinitialisation
 

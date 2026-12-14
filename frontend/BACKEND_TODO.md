@@ -39,6 +39,7 @@ Le détail des routes (méthode, URL, rôle, corps, réponse, erreurs) est dans 
 | Véhicules (front) | `creerVehicule`, `modifierVehicule`, `supprimerVehicule`, `associerConducteur`, `dissocierConducteur` dans `api/vehicules.js` (routes existantes). |
 | Alertes | `GET /api/vehicules/{id}/alertes` (gestionnaire de la flotte ou admin) et `GET /api/alertes` (admin), de la plus récente à la plus ancienne. Front : `getAlertesVehicule`, `getToutesAlertes`. |
 | Comptes | `GET /api/users/conducteurs?email=` (gestionnaire ou admin) → conducteur et son véhicule éventuel ; 404 « Aucun compte conducteur avec cette adresse e-mail. ». `PATCH /api/users/{id}/actif` `{ actif }` (admin, jamais son propre compte) ; désactiver un conducteur passe son véhicule à `actif = false` sans le dissocier (plus suivi ni simulé), le réactiver le repasse à `true`. Front : `rechercherConducteur`, `changerEtatCompte`, `getUtilisateurs`. |
+| Profil | `PUT /api/users/{id}` et `PUT /api/users/{id}/mot-de-passe` (soi-même) testés. Le mot de passe actuel s'envoie dans `motDePasseActuel` (`ancienMotDePasse` reste accepté). Les erreurs de ces deux routes ajoutent `champ` (`nom`, `prenom`, `email`, `telephone`, `motDePasseActuel`, `nouveauMotDePasse`) pour placer le message sous le bon champ. Front : `modifierProfil`, `changerMotDePasse`, `champErreur`, page `/conducteur/profil`. |
 | Sécurité (⑧) | Toutes les routes exigent un JWT, sauf inscription, connexion, déconnexion, mot de passe oublié / réinitialisation, Swagger, `/ws` (JWT au CONNECT STOMP) et `/api/simulateur/**` (clé). Rôle et propriété vérifiés sur le compte relu en base : un compte désactivé perd l'accès sans attendre l'expiration du jeton. Administrateur en lecture seule sur les flottes et les véhicules. Le simulateur lit ses véhicules sur `GET /api/simulateur/vehicules`. Matrice des accès ci-dessous. |
 
 ## Routes ajoutées ou modifiées (commits ① à ⑧)
@@ -96,6 +97,8 @@ si le compte est désactivé (« Compte inaccessible. ») ou si un ancien param�
 | POST, PUT | `/api/vehicules`, `/api/vehicules/{id}` | 400 champ manquant, 404 flotte / véhicule, 409 immatriculation déjà utilisée (avant : 500). |
 | DELETE | `/api/vehicules/{id}` | Supprime aussi les alertes du véhicule (avant : 500 si le véhicule avait des alertes). Le compte du conducteur est conservé. |
 | PUT | `/api/vehicules/{id}/conducteur` | 409 « Ce véhicule a déjà un conducteur. Dissociez-le d'abord. » (avant : l'ancien conducteur était remplacé sans prévenir) ; 409 conducteur déjà associé ailleurs ; 400 pas un conducteur ; 404. |
+| PUT | `/api/users/{id}` | Soi-même. `{ nom, prenom, email, telephone? }` → 200 `UserResponseDTO` ; téléphone absent = conservé, vide = effacé ; rôle et état jamais modifiés. Erreurs avec `champ` : 400 (`nom`, `prenom`, `email`), 409 (`email`, `telephone`) ; 401 ; 403 autre compte. |
+| PUT | `/api/users/{id}/mot-de-passe` | Soi-même. `{ motDePasseActuel, nouveauMotDePasse }` (ancien nom `ancienMotDePasse` accepté) → 200 `{ message }`. 400 avec `champ` : `motDePasseActuel` (« Le mot de passe actuel est incorrect. »), `nouveauMotDePasse` (moins de 8 caractères, ou identique) ; 401 ; 403 autre compte. |
 | DELETE | `/api/users/{id}` | Soi-même ou administrateur (403 sinon). Gestionnaire : ses flottes, leurs véhicules et leurs alertes sont supprimés (avant : erreur s'il y avait des alertes). Conducteur : dissocié de son véhicule d'abord. |
 | GET | `/api/conducteurs/{id}/alertes`, `/api/flottes/{id}/alertes` | Dates en `Instant` avec `Z` ; champs ajoutés (voir ci-dessous). |
 | POST | `/api/simulateur/positions` | Champ facultatif `vitesseKmh` dans chaque point. Position refusée (« Ce véhicule n'est pas actif. ») pour un véhicule inactif. |
@@ -113,6 +116,7 @@ si le compte est désactivé (« Compte inaccessible. ») ou si un ancien param�
 | `PositionGpsMessage` (STOMP, `GET /api/flottes/{id}/positions`) | `vitesseKmh` (km/h, `null` si inconnue) |
 | `ConducteurVehiculeDTO` (`GET /api/vehicules/conducteur/{id}`) | `derniereVitesseKmh` |
 | `UserDTO` (`GET /api/users`) | `actif` |
+| Erreurs (`ApiError`) | `champ` facultatif (absent si l'erreur ne porte pas sur un champ précis ; aujourd'hui rempli par les deux routes de profil) |
 
 Base de données : une colonne nullable `vehicule.derniere_vitesse_kmh`, créée par `ddl-auto=update`.
 

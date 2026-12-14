@@ -14,7 +14,7 @@ public class UserExceptionHandler {
     @ExceptionHandler(UserApiException.class)
     public ResponseEntity<ApiErrorResponse> handleUserApiException(UserApiException exception) {
         return ResponseEntity.status(exception.getStatus())
-                .body(new ApiErrorResponse(exception.getMessage()));
+                .body(new ApiErrorResponse(exception.getMessage(), exception.getChamp()));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
