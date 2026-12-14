@@ -1,0 +1,13 @@
+{
+  "email": "admin.demo@traqueur.local",
+  "prenom": "Admin",
+  "nom": "Demo",
+  "telephone": "+33987654321",
+  "motDePasse": "DemoAdmin2026!",
+  "baseDeDonnees": {
+    "utilisateur": "traqueur",
+    "motDePasse": "traqueur123",
+    "nom": "traqueur_flotte",
+    "port": 3306
+  }
+}

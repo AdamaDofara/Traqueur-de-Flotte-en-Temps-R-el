@@ -20,20 +20,26 @@ Les opérations d’authentification et de profil sont annotées avec leurs para
 
 ### Clé de signature
 
-La clé n’est pas stockée dans le dépôt. Définir `JWT_SECRET` dans l’environnement avant de démarrer l’application. Elle doit être une chaîne Base64 décodant vers au moins 32 octets aléatoires. Exemple PowerShell:
+La clé n’est pas stockée dans le dépôt. Elle se met dans `.env.properties`, à la racine du projet (ignoré par git), que le back charge au démarrage (`spring.config.import=optional:file:./.env.properties` dans `application.properties`). Elle doit être une chaîne Base64 décodant vers au moins 32 octets aléatoires ; sinon le back refuse de démarrer.
 
 ```powershell
-$bytes = New-Object byte[] 32
-[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
-$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
-$env:JWT_ACCESS_TOKEN_MINUTES = "15"
+# Une seule fois, à la racine du projet
+Copy-Item .env.example.properties .env.properties
+# Générer une clé (PowerShell 5.1 ou 7), puis la coller dans JWT_SECRET=
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+# Choisir aussi une valeur pour SIMULATEUR_API_KEY= (clé partagée avec le simulateur)
+
+# Lancer le back sans aucune variable $env:
+.\mvnw spring-boot:run "-Dspring-boot.run.profiles=websocket-demo"
 ```
+
+Le fichier est lu depuis le dossier de lancement : lancer le back depuis la racine du projet. Une variable d’environnement du même nom (`JWT_SECRET`, `SIMULATEUR_API_KEY`, `JWT_ACCESS_TOKEN_MINUTES`) reste prioritaire sur le fichier. Le simulateur lit `SIMULATEUR_API_KEY` dans le même fichier (voir `simulateur/README.md`).
 
 Tous les serveurs d’une même application doivent partager la même clé. En production, la fournir depuis un gestionnaire de secrets et la faire tourner selon une procédure planifiée.
 
 ## Endpoints
 
-Les exemples utilisent `http://localhost:8080` comme origine. Les réponses d’erreur métier suivent le format `{"erreur":"..."}`. Une requête JSON mal formée peut également être rejetée par Spring avant le traitement métier.
+Les exemples utilisent `http://localhost:8080` comme origine. Les réponses d’erreur métier suivent le format `{"erreur":"..."}` ; quand l’erreur porte sur un champ précis (modification du profil et du mot de passe), `"champ"` le nomme : `{"erreur":"Cette adresse email est déjà utilisée.","champ":"email"}`. Une requête JSON mal formée peut également être rejetée par Spring avant le traitement métier.
 
 ### UC01 - Inscription
 
@@ -128,7 +134,7 @@ Réponse `200 OK`: même schéma de profil public que celui présenté à l’in
 }
 ```
 
-`nom`, `prenom` et `email` sont requis. `telephone` est facultatif; s’il est absent, la valeur actuelle est conservée. Réponse `200 OK` avec le profil à jour. Erreurs: `400`, `401`, `403`, `404` ou `409` si une adresse email ou un téléphone unique est déjà utilisé.
+`nom`, `prenom` et `email` sont requis. `telephone` est facultatif; s’il est absent, la valeur actuelle est conservée; s’il est vide, il est effacé. Le rôle et l’état du compte ne sont jamais modifiés par cette route. Réponse `200 OK` avec le profil à jour. Erreurs: `400` (`champ` : `nom`, `prenom` ou `email`), `401`, `403`, `404` ou `409` si une adresse email ou un téléphone unique est déjà utilisé (`champ` : `email` ou `telephone`).
 
 ### UC06 - Changer son mot de passe
 
@@ -136,7 +142,7 @@ Réponse `200 OK`: même schéma de profil public que celui présenté à l’in
 
 ```json
 {
-  "ancienMotDePasse": "Secret123",
+  "motDePasseActuel": "Secret123",
   "nouveauMotDePasse": "AutreSecret123"
 }
 ```
@@ -147,7 +153,7 @@ Réponse `200 OK`:
 {"message":"Le mot de passe a été modifié."}
 ```
 
-Erreurs: `400 Bad Request` si l’ancien mot de passe est incorrect, si le nouveau fait moins de 8 caractères ou s’il est identique à l’ancien; `401`, `403` ou `404` selon l’accès et l’existence du compte.
+L’ancien nom de champ `ancienMotDePasse` reste accepté. Erreurs: `400 Bad Request` si le mot de passe actuel est incorrect (`champ` : `motDePasseActuel`), si le nouveau fait moins de 8 caractères ou s’il est identique à l’ancien (`champ` : `nouveauMotDePasse`); `401`, `403` ou `404` selon l’accès et l’existence du compte.
 
 ### UC07 - Mot de passe oublié et réinitialisation
 

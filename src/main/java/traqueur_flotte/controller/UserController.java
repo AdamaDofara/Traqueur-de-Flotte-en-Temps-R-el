@@ -169,15 +169,15 @@ public class UserController {
     }
 
         /** Met à jour le profil de l'utilisateur connecté, sans modifier son rôle. */
-        @Operation(summary = "UC05 - Modifier son profil", description = "Si l'email change, il doit rester unique. Les champs nom, prénom et email sont requis.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Nouvelles informations du profil", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = UpdateProfilRequest.class), examples = @ExampleObject(value = "{\"nom\":\"Martin\",\"prenom\":\"Lea\",\"email\":\"lea.martin@example.com\",\"telephone\":\"+33123456789\"}"))))
+        @Operation(summary = "UC05 - Modifier son profil", description = "Si l'email change, il doit rester unique. Les champs nom, prénom et email sont requis ; un téléphone absent est conservé, vide il est effacé. Le rôle et l'état du compte ne sont jamais modifiés. Les erreurs 400 et 409 indiquent le champ en cause dans « champ ».", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Nouvelles informations du profil", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = UpdateProfilRequest.class), examples = @ExampleObject(value = "{\"nom\":\"Martin\",\"prenom\":\"Lea\",\"email\":\"lea.martin@example.com\",\"telephone\":\"+33123456789\"}"))))
         @SecurityRequirement(name = "bearerAuth")
         @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Profil modifié", content = @Content(schema = @Schema(implementation = UserResponseDTO.class))),
-            @ApiResponse(responseCode = "400", description = "Données invalides", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Données invalides (champ : nom, prenom ou email)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "401", description = "Authentification requise", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Accès à un autre profil interdit", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "Email ou téléphone déjà utilisé", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "Email ou téléphone déjà utilisé (champ : email ou telephone)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
         })
         @PutMapping("/{id}")
     public ResponseEntity<UserResponseDTO> modifierProfil(
@@ -189,11 +189,11 @@ public class UserController {
     }
 
         /** Change le mot de passe après validation de l'ancien secret. */
-        @Operation(summary = "UC06 - Changer son mot de passe", description = "Le nouveau mot de passe doit avoir au moins 8 caractères et être différent de l'ancien.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Ancien et nouveau mots de passe", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = ChangePasswordRequest.class), examples = @ExampleObject(value = "{\"ancienMotDePasse\":\"Secret123\",\"nouveauMotDePasse\":\"AutreSecret123\"}"))))
+        @Operation(summary = "UC06 - Changer son mot de passe", description = "Le nouveau mot de passe doit avoir au moins 8 caractères et être différent de l'ancien. L'ancien nom de champ ancienMotDePasse reste accepté.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Ancien et nouveau mots de passe", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = ChangePasswordRequest.class), examples = @ExampleObject(value = "{\"motDePasseActuel\":\"Secret123\",\"nouveauMotDePasse\":\"AutreSecret123\"}"))))
         @SecurityRequirement(name = "bearerAuth")
         @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Mot de passe modifié", content = @Content(schema = @Schema(implementation = ApiMessageResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Ancien secret invalide ou nouveau mot de passe non conforme", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Mot de passe actuel incorrect (champ : motDePasseActuel) ou nouveau mot de passe non conforme (champ : nouveauMotDePasse)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "401", description = "Authentification requise", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Accès à un autre compte interdit", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))

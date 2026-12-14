@@ -5,8 +5,9 @@ import { ROLES, espaceDuRole } from './auth/roles.js'
 import { useAuth } from './auth/useAuth.js'
 import { Chargement } from './components/ui/Etats.jsx'
 import Connexion from './pages/Connexion.jsx'
-import EspaceAVenir from './pages/EspaceAVenir.jsx'
 import Inscription from './pages/Inscription.jsx'
+import AdminLayout from './admin/AdminLayout.jsx'
+import { AlertesAdmin, CarteAdmin, SupervisionAdmin, UtilisateursAdmin } from './admin/AdminPages.jsx'
 
 const ConducteurLayout = lazy(() => import('./conducteur/ConducteurLayout.jsx'))
 const AccueilConducteur = lazy(() => import('./conducteur/pages/AccueilConducteur.jsx'))
@@ -69,7 +70,13 @@ export default function App() {
         </Route>
 
         <Route element={<RequireRole role={ROLES.ADMINISTRATEUR} />}>
-          <Route path="/admin/*" element={<EspaceAVenir titre="Espace administrateur" />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<SupervisionAdmin />} />
+            <Route path="carte" element={<CarteAdmin />} />
+            <Route path="alertes" element={<AlertesAdmin />} />
+            <Route path="utilisateurs" element={<UtilisateursAdmin />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<RedirectionAccueil />} />

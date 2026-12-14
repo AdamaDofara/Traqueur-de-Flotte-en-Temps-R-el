@@ -15,6 +15,25 @@ npm run lint
 
 Le back doit tourner avec le profil `websocket-demo` (sinon pas de WebSocket ni de géorepérage).
 
+## Compte administrateur local
+
+Après avoir démarré MySQL et le backend une première fois pour créer les tables, utilisez ce script uniquement sur la base de développement locale. Il utilise la configuration MySQL du `docker-compose.yml` et crée un nouveau compte sans modifier les comptes existants.
+
+Dans PowerShell, depuis `frontend/`, lancez :
+
+```powershell
+npm run admin:create
+```
+
+Connectez-vous ensuite depuis `/connexion` avec :
+
+- E-mail : `admin.demo@traqueur.local`
+- Mot de passe : `DemoAdmin2026!`
+
+Ces identifiants sont publics et réservés à la démonstration locale. Ne les utilisez jamais en production. La configuration versionnée est dans `scripts/admin.demo.json` ; l'e-mail et le téléphone doivent être uniques. Si le compte existe déjà, le script ne le modifie pas et ne réinitialise pas son mot de passe.
+
+Attention : ce script ne corrige pas la possibilité actuelle de demander le rôle administrateur via l'inscription publique. Cette faille doit être corrigée côté backend avant tout déploiement.
+
 ## Mode simulé
 
 ```powershell
