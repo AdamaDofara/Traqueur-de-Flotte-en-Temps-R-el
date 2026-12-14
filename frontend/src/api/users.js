@@ -30,9 +30,24 @@ export async function getUtilisateurs() {
   return data
 }
 
-/** { nom, prenom, email, telephone } → UserResponseDTO */
+/**
+ * Son propre profil. { nom, prenom, email, telephone } → UserResponseDTO.
+ * telephone absent = conservé, "" = effacé ; le rôle et l'état du compte ne changent jamais.
+ * Erreurs { erreur, champ } : 400 (champ nom, prenom ou email), 409 (email ou telephone),
+ * 403 autre compte (sans champ).
+ */
 export async function modifierProfil(id, donnees) {
   const { data } = await api.put(`/api/users/${id}`, donnees)
+  return data
+}
+
+/**
+ * Son propre mot de passe. → { message }.
+ * Erreurs 400 { erreur, champ } : motDePasseActuel (incorrect), nouveauMotDePasse
+ * (moins de 8 caractères, ou identique à l'actuel) ; 403 autre compte (sans champ).
+ */
+export async function changerMotDePasse(id, { motDePasseActuel, nouveauMotDePasse }) {
+  const { data } = await api.put(`/api/users/${id}/mot-de-passe`, { motDePasseActuel, nouveauMotDePasse })
   return data
 }
 

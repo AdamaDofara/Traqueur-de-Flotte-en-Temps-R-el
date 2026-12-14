@@ -51,6 +51,12 @@ export function messageErreur(erreur, defaut = 'Une erreur est survenue.') {
   return MESSAGES_PAR_STATUT[erreur.response.status] ?? defaut
 }
 
+/** Champ du corps en cause ({ erreur, champ }), ou null si l'erreur n'en désigne aucun. */
+export function champErreur(erreur) {
+  const champ = erreur?.response?.data?.champ
+  return typeof champ === 'string' && champ ? champ : null
+}
+
 export function statutErreur(erreur) {
   return erreur?.response?.status ?? null
 }
