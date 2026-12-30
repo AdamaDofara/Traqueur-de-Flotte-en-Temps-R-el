@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useParams, useSearchParams, useOutletContext } from 'react-router-dom'
 import { messageErreur } from '../api/client.js'
 import { estHorsZone, zoneDepuis } from '../utils/geo.js'
@@ -10,6 +10,7 @@ import {
   associerConducteur, creerVehicule, dissocierConducteur, getVehiculesFlotte,
   LIBELLES_TYPE, modifierVehicule,
 } from '../api/vehicules.js'
+import Icon from '../components/Icon.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import SuppressionVehiculeDialog from '../components/SuppressionVehiculeDialog.jsx'
 import { Chargement, ErreurBloc, EtatVide } from '../components/ui/Etats.jsx'
@@ -188,6 +189,15 @@ function TableauVehicules({ flotte, positionsInitiales, vehicules, bloque, onAct
   const zone = zoneDepuis(flotte)
   const { positions } = useFleetSocket(flotte.id, { positionsInitiales, zone, vehicules: flotte.vehicules })
   const choisi = vehicules.find((v) => String(v.id) === params.get('vehicule')) ?? vehicules[0]
+
+  function selectionner(v) {
+    if (bloque || String(v.id) === params.get('vehicule')) return
+    setParams((actuels) => {
+      const suivants = new URLSearchParams(actuels)
+      suivants.set('vehicule', String(v.id))
+      return suivants
+    })
+  }
   const alertesLiees = (alertes ?? []).filter((a) => Number(a.flotteId) === flotte.id && a.vehiculeId === choisi?.id)
     .sort((a, b) => lireDateUtc(b.horodatageSortie) - lireDateUtc(a.horodatageSortie)).slice(0, 3)
   const conducteur = (v) => [v.conducteurPrenom, v.conducteurNom].filter(Boolean).join(' ')
@@ -206,9 +216,19 @@ function TableauVehicules({ flotte, positionsInitiales, vehicules, bloque, onAct
               const point = positions.get(v.id)
               const horsZone = estHorsZone(point, zone)
               return (
-                <tr key={v.id} className={choisi?.id === v.id ? styles.ligneChoisie : undefined}>
-                  <th scope="row"><button className={styles.lienTexte} type="button" disabled={bloque}
-                    aria-pressed={choisi?.id === v.id} onClick={() => setParams({ vehicule: String(v.id) })}>{v.immatriculation}</button></th>
+                <tr key={v.id}
+                  className={`${styles.ligneVehicule} ${choisi?.id === v.id ? styles.ligneChoisie : ''}`}
+                  onClick={() => selectionner(v)}>
+                  <th scope="row">
+                    <button className={styles.lienTexte} type="button" disabled={bloque}
+                      aria-pressed={choisi?.id === v.id}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        selectionner(v)
+                      }}>
+                      {v.immatriculation}
+                    </button>
+                  </th>
                   <td>{LIBELLES_TYPE[v.type] ?? v.type}</td>
                   <td>{conducteur(v) || 'Aucun conducteur'}</td>
                   <td><span className={v.actif ? styles.actif : styles.inactif}>{v.actif ? 'Actif' : 'Inactif'}</span></td>
@@ -228,11 +248,19 @@ function TableauVehicules({ flotte, positionsInitiales, vehicules, bloque, onAct
           <div className={styles.blocConducteur}>
             <strong>Conducteur associé</strong>
             <p>{conducteur(choisi) || 'Aucun conducteur'}</p>
+          </div>
+          <section className={styles.actionsFiche} aria-label="Actions du véhicule sélectionné">
+            <h3>Actions</h3>
+            <button type="button" className={styles.actionPrincipale} disabled={bloque}
+              onClick={() => onAction('modifier', choisi)}>Modifier le véhicule</button>
             <button type="button" disabled={bloque}
               onClick={() => onAction(choisi.conducteurId == null ? 'associer' : 'dissocier', choisi)}>
-              {choisi.conducteurId == null ? 'Associer un conducteur' : 'Dissocier'}
+              <Icon nom="profil" taille={18} />
+              {choisi.conducteurId == null ? 'Associer un conducteur' : 'Dissocier le conducteur'}
             </button>
-          </div>
+            <button type="button" className={styles.actionDanger} disabled={bloque}
+              onClick={() => onAction('supprimer', choisi)}>Supprimer le véhicule</button>
+          </section>
           <h3>Alertes liées</h3>
           {!alertesLiees.length && <p>{alertes ? 'Aucune alerte liée.' : 'Historique indisponible pour le moment.'}</p>}
           {alertesLiees.map((a) => (
@@ -242,13 +270,34 @@ function TableauVehicules({ flotte, positionsInitiales, vehicules, bloque, onAct
               {a.latitudeSortie != null && a.longitudeSortie != null && <><br />{a.latitudeSortie}, {a.longitudeSortie}</>}
             </p>
           ))}
-          <div className={styles.actions}>
-            <button type="button" disabled={bloque} onClick={() => onAction('modifier', choisi)}>Modifier</button>
-            <button type="button" disabled={bloque} className={styles.danger} onClick={() => onAction('supprimer', choisi)}>Supprimer le véhicule</button>
-          </div>
+
         </aside>
       )}
     </div>
+  )
+}
+
+function ModaleAction({ titre, enCours, onAnnuler, children }) {
+  const fenetre = useRef(null)
+  const id = useId()
+
+  useEffect(() => {
+    const dialogue = fenetre.current
+    dialogue.showModal()
+    return () => { if (dialogue.open) dialogue.close() }
+  }, [])
+
+  return (
+    <dialog ref={fenetre} className={styles.modaleAction} aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!enCours) onAnnuler()
+      }}>
+      <div className={styles.contenuModale}>
+        <h2 id={id}>{titre}</h2>
+        {children}
+      </div>
+    </dialog>
   )
 }
 
@@ -283,8 +332,8 @@ function FormulaireVehicule({ vehicule, flotteId, onAnnuler, onEnregistre }) {
   }
 
   return (
-    <section className={styles.panneau}>
-      <h2>{vehicule ? `Modifier ${vehicule.immatriculation}` : 'Ajouter un véhicule'}</h2>
+    <ModaleAction titre={vehicule ? `Modifier ${vehicule.immatriculation}` : 'Ajouter un véhicule'}
+      enCours={enCours} onAnnuler={onAnnuler}>
       <form className={styles.formulaire} onSubmit={enregistrer}>
         <label>
           Immatriculation
@@ -299,12 +348,12 @@ function FormulaireVehicule({ vehicule, flotteId, onAnnuler, onEnregistre }) {
           </select>
         </label>
         <div className={styles.actions}>
-          <button type="submit" className={styles.primaire} disabled={enCours}>Enregistrer</button>
+          <button type="submit" className={styles.primaire} disabled={enCours}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
           <button type="button" onClick={onAnnuler} disabled={enCours}>Annuler</button>
         </div>
       </form>
       {erreur && <p className={styles.erreur} role="alert">{erreur}</p>}
-    </section>
+    </ModaleAction>
   )
 }
 
@@ -346,8 +395,8 @@ function FormulaireConducteur({ vehicule, onAnnuler, onAssocie }) {
   }
 
   return (
-    <section className={styles.panneau}>
-      <h2>Associer un conducteur à {vehicule.immatriculation}</h2>
+    <ModaleAction titre={`Associer un conducteur à ${vehicule.immatriculation}`}
+      enCours={enCours} onAnnuler={onAnnuler}>
       <form className={styles.formulaire} onSubmit={rechercher}>
         <label>
           E-mail du conducteur
@@ -376,7 +425,7 @@ function FormulaireConducteur({ vehicule, onAnnuler, onAssocie }) {
         </div>
       )}
       {erreur && <p className={styles.erreur} role="alert">{erreur}</p>}
-    </section>
+    </ModaleAction>
   )
 }
 
@@ -410,5 +459,6 @@ function DissocierConducteur({ vehicule, onAnnuler, onDissocie }) {
     </ConfirmDialog>
   )
 }
+
 
 

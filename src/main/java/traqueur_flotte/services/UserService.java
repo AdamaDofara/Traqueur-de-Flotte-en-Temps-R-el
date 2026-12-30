@@ -128,19 +128,21 @@ public class UserService {
             throw badRequest("Les informations du profil sont obligatoires.");
         }
         User user = getUser(id);
-        String nom = required(request.nom(), "Le nom est obligatoire.");
-        String prenom = required(request.prenom(), "Le prénom est obligatoire.");
-        String email = normalizeEmail(request.email());
-        validateEmail(email);
+        String nom = required(request.nom(), "Le nom est obligatoire.", "nom");
+        String prenom = required(request.prenom(), "Le prénom est obligatoire.", "prenom");
+        String email = request.email() == null ? "" : normalizeEmail(request.email());
+        if (!estEmailValide(email)) {
+            throw new UserApiException(HttpStatus.BAD_REQUEST, "L'adresse email est invalide.", "email");
+        }
 
         if (!email.equals(user.getEmail()) && userRepository.existsByEmailAndIdNot(email, id)) {
-            throw new UserApiException(HttpStatus.CONFLICT, "Cette adresse email est déjà utilisée.");
+            throw new UserApiException(HttpStatus.CONFLICT, "Cette adresse email est déjà utilisée.", "email");
         }
         if (request.telephone() != null) {
             String telephone = normalizeTelephone(request.telephone());
             if (telephone != null && !telephone.equals(user.getTelephone())
                     && userRepository.existsByTelephoneAndIdNot(telephone, id)) {
-                throw new UserApiException(HttpStatus.CONFLICT, "Ce numéro de téléphone est déjà utilisé.");
+                throw new UserApiException(HttpStatus.CONFLICT, "Ce numéro de téléphone est déjà utilisé.", "telephone");
             }
             user.setTelephone(telephone);
         }
@@ -158,13 +160,18 @@ public class UserService {
             throw badRequest("Les informations de changement de mot de passe sont obligatoires.");
         }
         User user = getUser(id);
-        if (request.ancienMotDePasse() == null
-                || !passwordEncoder.matches(request.ancienMotDePasse(), user.getMotDePasse())) {
-            throw badRequest("L'ancien mot de passe est incorrect.");
+        if (request.motDePasseActuel() == null
+                || !passwordEncoder.matches(request.motDePasseActuel(), user.getMotDePasse())) {
+            throw new UserApiException(HttpStatus.BAD_REQUEST,
+                    "Le mot de passe actuel est incorrect.", "motDePasseActuel");
         }
-        validatePassword(request.nouveauMotDePasse());
+        if (request.nouveauMotDePasse() == null || request.nouveauMotDePasse().length() < MIN_PASSWORD_LENGTH) {
+            throw new UserApiException(HttpStatus.BAD_REQUEST,
+                    "Le mot de passe doit contenir au moins 8 caractères.", "nouveauMotDePasse");
+        }
         if (passwordEncoder.matches(request.nouveauMotDePasse(), user.getMotDePasse())) {
-            throw badRequest("Le nouveau mot de passe doit être différent de l'ancien.");
+            throw new UserApiException(HttpStatus.BAD_REQUEST,
+                    "Le nouveau mot de passe doit être différent de l'ancien.", "nouveauMotDePasse");
         }
         user.setMotDePasse(passwordEncoder.encode(request.nouveauMotDePasse()));
         userRepository.save(user);
@@ -320,10 +327,21 @@ public class UserService {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
+    private String required(String value, String message, String champ) {
+        if (value == null || value.isBlank()) {
+            throw new UserApiException(HttpStatus.BAD_REQUEST, message, champ);
+        }
+        return value.trim();
+    }
+
     private void validateEmail(String email) {
-        if (email.isBlank() || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        if (!estEmailValide(email)) {
             throw badRequest("L'adresse email est invalide.");
         }
+    }
+
+    private static boolean estEmailValide(String email) {
+        return !email.isBlank() && email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     }
 
     private void validatePassword(String password) {

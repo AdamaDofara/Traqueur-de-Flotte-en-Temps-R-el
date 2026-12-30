@@ -205,3 +205,40 @@
 
 .initiales { display:inline-grid; width:32px; height:32px; place-items:center; border-radius:50%; background:#dce7fa; color:#174187; }
 .actionsCellule button { border:1px solid #dce3ed; border-radius:8px; padding:7px 10px; background:white; color:#94350e; font:inherit; }
+
+.ligneVehicule { cursor:pointer; }
+.ligneVehicule > th:first-child { box-shadow:inset 3px 0 transparent; }
+.ligneVehicule:hover { background:#f5f8fc; }
+.ligneVehicule.ligneChoisie { background:#edf3fd; }
+.ligneVehicule.ligneChoisie > th:first-child { box-shadow:inset 3px 0 #1452b4; }
+.lienTexte:focus-visible { outline:2px solid #1452b4; outline-offset:4px; }
+.actionsFiche {
+  display:grid;
+  gap:8px;
+  margin-top:16px;
+  padding-top:14px;
+  border-top:1px solid #dce3ed;
+}
+.actionsFiche h3 { margin:0 0 4px; }
+.actionsFiche button { display:flex; justify-content:center; align-items:center; gap:8px; cursor:pointer; }
+.actionsFiche .actionPrincipale { color:white; background:#123f91; border-color:#123f91; }
+.actionsFiche .actionDanger { color:#94350e; border-color:#f5bb9d; }
+.actionsFiche button:disabled { opacity:.55; cursor:default; }
+.modaleAction {
+  box-sizing:border-box;
+  width:min(480px, calc(100% - 32px));
+  max-height:calc(100dvh - 32px);
+  padding:0;
+  border:0;
+  border-radius:12px;
+  color:#0f1b2d;
+  background:white;
+  box-shadow:0 24px 60px rgba(15,27,45,.28);
+}
+.modaleAction::backdrop { background:rgba(15,27,45,.45); }
+.contenuModale { display:grid; gap:16px; padding:24px; }
+.contenuModale h2 { margin:0; }
+.contenuModale .formulaire { display:grid; align-items:stretch; }
+.contenuModale .formulaire label { min-width:0; }
+.contenuModale .actions { justify-content:flex-end; }
+.contenuModale p { margin:0; }

@@ -102,6 +102,7 @@ export default function GestionnaireLayout() {
               {nom === 'Alertes' && ouvertes > 0 && <span className={styles.badge}>{ouvertes}</span>}
             </NavLink>
           ))}
+          <NavLink to="/gestion/profil"><Icon nom="profil" taille={19} />Mon profil</NavLink>
         </nav>
         <div className={styles.compte}>
           <div className={styles.identite}>
@@ -109,8 +110,10 @@ export default function GestionnaireLayout() {
             <span><strong>{nomComplet(utilisateur)}</strong><small>Gestionnaire</small></span>
           </div>
           <div className={styles.liensCompte}>
-            <NavLink to="/gestion/profil">Mon profil</NavLink>
-            <button type="button" onClick={deconnecter}>Se déconnecter</button>
+            <button type="button" onClick={deconnecter}>
+              <Icon nom="deconnexion" taille={20} />
+              Se déconnecter
+            </button>
           </div>
         </div>
       </aside>
@@ -125,4 +128,5 @@ export default function GestionnaireLayout() {
     </div>
   )
 }
+
 

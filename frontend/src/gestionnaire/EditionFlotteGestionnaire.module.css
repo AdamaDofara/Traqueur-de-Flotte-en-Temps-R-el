@@ -37,7 +37,7 @@
   margin: 0 0 6px;
 }
 
-.formulaire input, .formulaire button {
+.formulaire input, .formulaire select, .formulaire button {
   min-width: 0;
   padding: 8px 10px;
   border: 1px solid #b9c9dd;
@@ -80,3 +80,24 @@
 .suppressionZone { padding-top:14px; border-top:1px solid #dce3ed; }
 .suppressionZone button { color:#94350e; border-color:#f5bb9d; }
 .suppressionZone p { margin:8px 0 0; color:#536174; }
+
+.valeurs { display:grid; gap:4px; margin:0; }
+.valeurs dt { color:#536174; font-size:.9rem; }
+.valeurs dd { margin:0 0 8px; font-variant-numeric:tabular-nums; font-weight:600; }
+.formulaire .danger { color:#94350e; border-color:#f5bb9d; }
+.succes { color:#166534; margin:0; }
+.modale {
+  box-sizing:border-box;
+  width:min(460px, calc(100% - 32px));
+  max-height:calc(100dvh - 32px);
+  padding:0;
+  border:0;
+  border-radius:12px;
+  color:#0f1b2d;
+  box-shadow:0 24px 60px rgba(15,27,45,.28);
+}
+.modale::backdrop { background:rgba(15,27,45,.45); }
+.modale .formulaire { border:0; padding:24px; }
+.modale h2 { margin:0; }
+.modale .champsModale { border:0; padding:0; }
+.modale .actions { justify-content:flex-end; }

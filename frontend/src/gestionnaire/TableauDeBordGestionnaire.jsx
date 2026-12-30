@@ -65,14 +65,6 @@ export default function TableauDeBordGestionnaire() {
                 <article className={styles.panneau} key={flotte.id}>
                   <div className={styles.titrePanneau}>
                     <h3>{flotte.nom}</h3>
-                    <details className={styles.options}>
-                      <summary aria-label={`Actions pour ${flotte.nom}`}>⋯</summary>
-                      <Link to={zone}>Modifier</Link>
-                      <button type="button" onClick={(event) => {
-                        event.currentTarget.closest('details').open = false
-                        setSuppression(flotte)
-                      }}>Supprimer</button>
-                    </details>
                   </div>
                   <p className={configuree ? styles.zoneDefinie : styles.horsZone}>
                     {configuree ? <><Icon nom="zone" taille={17} /> Zone · rayon {nombre.format(flotte.rayonMetres)} m</> : 'Aucune zone définie'}
@@ -83,9 +75,14 @@ export default function TableauDeBordGestionnaire() {
                     <div><dt>Alertes 24 h</dt><dd>{dernierJour ?? '—'}</dd></div>
                   </dl>
                   {!configuree && <p className={styles.avertissement}>Aucun contrôle de sortie n’est actif tant que la zone n’est pas tracée.</p>}
-                  <div className={styles.actions}>
-                    <Link className={styles.primaire} to={configuree ? carte : zone}>{configuree ? 'Ouvrir la carte' : 'Définir la zone'}</Link>
-                    <Link className={styles.secondaire} to={configuree ? `/gestion/vehicules/${flotte.id}` : carte}>{configuree ? 'Véhicules' : 'Ouvrir la carte'}</Link>
+                  <div className={styles.actionsFlotte}>
+                    <Link className={styles.primaire} to={carte}>Ouvrir la carte</Link>
+                    <Link className={styles.secondaire} to={`/gestion/vehicules/${flotte.id}`}>Véhicules</Link>
+                    <Link className={styles.secondaire} to={zone}>{configuree ? 'Modifier la flotte' : 'Définir la zone'}</Link>
+                    <button type="button" className={styles.dangerFlotte}
+                      onClick={() => setSuppression(flotte)}>
+                      Supprimer la flotte
+                    </button>
                   </div>
                 </article>
               )
@@ -125,3 +122,4 @@ export default function TableauDeBordGestionnaire() {
     </main>
   )
 }
+

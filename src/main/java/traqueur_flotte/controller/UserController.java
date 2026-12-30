@@ -2,23 +2,11 @@ package traqueur_flotte.controller;
 
 import java.util.List;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-import io.swagger.v3.oas.annotations.security.SecurityScheme;
-import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
-import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -30,8 +18,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import traqueur_flotte.DTO.ApiMessageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import traqueur_flotte.DTO.ApiErrorResponse;
+import traqueur_flotte.DTO.ApiMessageResponse;
 import traqueur_flotte.DTO.AuthResponse;
 import traqueur_flotte.DTO.ChangePasswordRequest;
 import traqueur_flotte.DTO.ConducteurRechercheDTO;
@@ -87,7 +87,7 @@ public class UserController {
     }
 
         /** Authentifie l'utilisateur et retourne un access token JWT. */
-        @Operation(summary = "UC02 - Se connecter", description = "La réponse contient un access token HS256 valable par défaut 15 minutes. L'envoyer dans Authorization: Bearer <token>.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Identifiants", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginRequest.class), examples = @ExampleObject(name = "Connexion", value = "{\"email\":\"lea.martin@example.com\",\"motDePasse\":\"Secret123\"}"))))
+        @Operation(summary = "UC02 - Se connecter", description = "La réponse contient un access token HS256 valable par défaut 24 heures. L'envoyer dans Authorization: Bearer <token>.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Identifiants", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginRequest.class), examples = @ExampleObject(name = "Connexion", value = "{\"email\":\"lea.martin@example.com\",\"motDePasse\":\"Secret123\"}"))))
         @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Connexion réussie; le JWT est retourné", content = @Content(schema = @Schema(implementation = AuthResponse.class))),
             @ApiResponse(responseCode = "400", description = "Corps de requête invalide"),
@@ -169,15 +169,15 @@ public class UserController {
     }
 
         /** Met à jour le profil de l'utilisateur connecté, sans modifier son rôle. */
-        @Operation(summary = "UC05 - Modifier son profil", description = "Si l'email change, il doit rester unique. Les champs nom, prénom et email sont requis.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Nouvelles informations du profil", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = UpdateProfilRequest.class), examples = @ExampleObject(value = "{\"nom\":\"Martin\",\"prenom\":\"Lea\",\"email\":\"lea.martin@example.com\",\"telephone\":\"+33123456789\"}"))))
+        @Operation(summary = "UC05 - Modifier son profil", description = "Si l'email change, il doit rester unique. Les champs nom, prénom et email sont requis ; un téléphone absent est conservé, vide il est effacé. Le rôle et l'état du compte ne sont jamais modifiés. Les erreurs 400 et 409 indiquent le champ en cause dans « champ ».", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Nouvelles informations du profil", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = UpdateProfilRequest.class), examples = @ExampleObject(value = "{\"nom\":\"Martin\",\"prenom\":\"Lea\",\"email\":\"lea.martin@example.com\",\"telephone\":\"+33123456789\"}"))))
         @SecurityRequirement(name = "bearerAuth")
         @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Profil modifié", content = @Content(schema = @Schema(implementation = UserResponseDTO.class))),
-            @ApiResponse(responseCode = "400", description = "Données invalides", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Données invalides (champ : nom, prenom ou email)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "401", description = "Authentification requise", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Accès à un autre profil interdit", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "Email ou téléphone déjà utilisé", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "Email ou téléphone déjà utilisé (champ : email ou telephone)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
         })
         @PutMapping("/{id}")
     public ResponseEntity<UserResponseDTO> modifierProfil(
@@ -189,11 +189,11 @@ public class UserController {
     }
 
         /** Change le mot de passe après validation de l'ancien secret. */
-        @Operation(summary = "UC06 - Changer son mot de passe", description = "Le nouveau mot de passe doit avoir au moins 8 caractères et être différent de l'ancien.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Ancien et nouveau mots de passe", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = ChangePasswordRequest.class), examples = @ExampleObject(value = "{\"ancienMotDePasse\":\"Secret123\",\"nouveauMotDePasse\":\"AutreSecret123\"}"))))
+        @Operation(summary = "UC06 - Changer son mot de passe", description = "Le nouveau mot de passe doit avoir au moins 8 caractères et être différent de l'ancien. L'ancien nom de champ ancienMotDePasse reste accepté.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Ancien et nouveau mots de passe", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = ChangePasswordRequest.class), examples = @ExampleObject(value = "{\"motDePasseActuel\":\"Secret123\",\"nouveauMotDePasse\":\"AutreSecret123\"}"))))
         @SecurityRequirement(name = "bearerAuth")
         @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Mot de passe modifié", content = @Content(schema = @Schema(implementation = ApiMessageResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Ancien secret invalide ou nouveau mot de passe non conforme", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Mot de passe actuel incorrect (champ : motDePasseActuel) ou nouveau mot de passe non conforme (champ : nouveauMotDePasse)", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "401", description = "Authentification requise", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "Accès à un autre compte interdit", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Utilisateur introuvable", content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
