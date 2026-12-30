@@ -24,7 +24,7 @@ export function AuthProvider({ children }) {
     [navigate],
   )
 
-  // Le JWT dure 15 min sans refresh : on déconnecte à son expiration.
+  // Le JWT dure 24 h sans refresh : on déconnecte à son expiration.
   useEffect(() => {
     if (!session?.expiresAt) return undefined
     const delai = Math.max(0, session.expiresAt - Date.now())

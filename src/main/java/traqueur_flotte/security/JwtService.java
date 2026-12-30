@@ -7,10 +7,10 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.stereotype.Service;
 
 import traqueur_flotte.DTO.UserResponseDTO;
@@ -26,7 +26,7 @@ public class JwtService {
 
     public JwtService(
             JwtEncoder jwtEncoder,
-            @Value("${JWT_ACCESS_TOKEN_MINUTES:15}") long expirationMinutes) {
+            @Value("${JWT_ACCESS_TOKEN_MINUTES:1440}") long expirationMinutes) {
         if (expirationMinutes < 1) {
             throw new IllegalArgumentException("JWT_ACCESS_TOKEN_MINUTES doit être supérieur à zéro.");
         }

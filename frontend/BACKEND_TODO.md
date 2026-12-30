@@ -131,4 +131,4 @@ Base de données : une colonne nullable `vehicule.derniere_vitesse_kmh`, créée
 
 - Historique des positions (tracé après rechargement de la page).
 - `setAllowedOrigins` sur `/ws` pour un déploiement sans proxy.
-- Pas de jeton de rafraîchissement : la session expire au bout de 15 min (le front renvoie vers `/connexion`).
+- Pas de jeton de rafraîchissement : la session expire au bout de 24 h (le front renvoie vers `/connexion`).

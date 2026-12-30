@@ -34,7 +34,7 @@ Dans `vite.config.js`, proxy de `/api`, `/flottes` et de l'endpoint WebSocket (a
 ## Rôles et routage
 Trois rôles (enum `Role`) : GESTIONNAIRE, CONDUCTEUR, ADMINISTRATEUR. Une seule page de connexion.
 `POST /api/users/connexion` renvoie `{ accessToken, expiresIn, utilisateur }`, où `utilisateur.role` décide de l'espace.
-- AuthContext : token et utilisateur dans le localStorage ; intercepteur axios qui ajoute `Authorization: Bearer`. Sur 401 (JWT de 15 min, pas de refresh), on déconnecte et on renvoie vers /connexion.
+- AuthContext : token et utilisateur dans le localStorage ; intercepteur axios qui ajoute `Authorization: Bearer`. Sur 401 (JWT de 24 heure, pas de refresh), on déconnecte et on renvoie vers /connexion.
 - `<RequireRole role="…">` protège chaque espace.
 - Routes :
   - Commun : `/connexion`, `/inscription`

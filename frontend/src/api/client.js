@@ -23,7 +23,7 @@ api.interceptors.response.use(
   (erreur) => {
     const url = erreur.config?.url ?? ''
     if (erreur.response?.status === 401 && !ROUTES_PUBLIQUES.some((r) => url.startsWith(r))) {
-      // JWT de 15 min sans refresh : on déconnecte et AuthContext renvoie vers /connexion.
+      // JWT de 24 h sans refresh : on déconnecte et AuthContext renvoie vers /connexion.
       signalerSessionExpiree()
     }
     return Promise.reject(erreur)

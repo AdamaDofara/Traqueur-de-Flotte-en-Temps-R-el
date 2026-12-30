@@ -12,7 +12,7 @@ Les opérations d’authentification et de profil sont annotées avec leurs para
 
 - À l’inscription, le mot de passe est encodé avec BCrypt avant sauvegarde. Les réponses ne contiennent ni le hash ni le token de réinitialisation.
 - À la connexion, les identifiants sont vérifiés et un JWT signé en HS256 est retourné. Le token contient `iss`, `sub` (identifiant utilisateur), `iat`, `exp` et `roles`.
-- La durée par défaut est de 15 minutes; elle peut être modifiée par `JWT_ACCESS_TOKEN_MINUTES`.
+- La durée par défaut est de 24 heures (1440 minutes); elle peut être modifiée par `JWT_ACCESS_TOKEN_MINUTES`.
 - Pour les appels suivants, transmettre `Authorization: Bearer <accessToken>`.
 - Spring Security vérifie la signature, les dates de validité et l’émetteur `traqueur-flotte`. Les rôles deviennent des autorités `ROLE_GESTIONNAIRE`, `ROLE_CONDUCTEUR` ou `ROLE_ADMINISTRATEUR`.
 - La déconnexion est stateless: elle ne révoque pas un token déjà émis. Le client doit supprimer son access token; le token reste utilisable au plus jusqu’à son expiration. Un mécanisme de révocation ou des refresh tokens nécessiterait un stockage serveur supplémentaire et n’est pas inclus.
@@ -91,7 +91,7 @@ Réponse `200 OK`:
 {
   "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
   "tokenType": "Bearer",
-  "expiresIn": 900,
+  "expiresIn": 86400,
   "utilisateur": {
     "id": 42,
     "nom": "Martin",

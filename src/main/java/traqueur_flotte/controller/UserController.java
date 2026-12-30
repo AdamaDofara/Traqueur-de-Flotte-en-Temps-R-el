@@ -2,23 +2,11 @@ package traqueur_flotte.controller;
 
 import java.util.List;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-import io.swagger.v3.oas.annotations.security.SecurityScheme;
-import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
-import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -30,8 +18,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import traqueur_flotte.DTO.ApiMessageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import traqueur_flotte.DTO.ApiErrorResponse;
+import traqueur_flotte.DTO.ApiMessageResponse;
 import traqueur_flotte.DTO.AuthResponse;
 import traqueur_flotte.DTO.ChangePasswordRequest;
 import traqueur_flotte.DTO.ConducteurRechercheDTO;
@@ -87,7 +87,7 @@ public class UserController {
     }
 
         /** Authentifie l'utilisateur et retourne un access token JWT. */
-        @Operation(summary = "UC02 - Se connecter", description = "La réponse contient un access token HS256 valable par défaut 15 minutes. L'envoyer dans Authorization: Bearer <token>.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Identifiants", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginRequest.class), examples = @ExampleObject(name = "Connexion", value = "{\"email\":\"lea.martin@example.com\",\"motDePasse\":\"Secret123\"}"))))
+        @Operation(summary = "UC02 - Se connecter", description = "La réponse contient un access token HS256 valable par défaut 24 heures. L'envoyer dans Authorization: Bearer <token>.", requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Identifiants", required = true, content = @Content(mediaType = "application/json", schema = @Schema(implementation = LoginRequest.class), examples = @ExampleObject(name = "Connexion", value = "{\"email\":\"lea.martin@example.com\",\"motDePasse\":\"Secret123\"}"))))
         @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Connexion réussie; le JWT est retourné", content = @Content(schema = @Schema(implementation = AuthResponse.class))),
             @ApiResponse(responseCode = "400", description = "Corps de requête invalide"),
